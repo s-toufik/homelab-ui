@@ -16,8 +16,16 @@
       <button
         type="button"
         class="ingredient-row__catalog-flag"
-        title="Linked to the ingredient catalog — view full nutrition"
-        aria-label="Linked to the ingredient catalog — view full nutrition"
+        [title]="
+          fromStore()
+            ? 'A store product from Open Food Facts — view its label'
+            : 'Linked to the ingredient catalog — view full nutrition'
+        "
+        [attr.aria-label]="
+          fromStore()
+            ? 'A store product from Open Food Facts — view its label'
+            : 'Linked to the ingredient catalog — view full nutrition'
+        "
         (click)="showDetails.emit()"
       >
         ✓
@@ -42,13 +50,36 @@
       </button>
     }
 
-    @if (search.results().length > 0) {
+    @if (showSuggestions()) {
       <div class="ingredient-row__suggestions">
         @for (ingredient of search.results(); track ingredient.ciqualCode) {
           <button type="button" (mousedown)="pick(ingredient)">
             <span class="ingredient-row__suggestion-name">{{ ingredient.nameFr }}</span>
             <span class="ingredient-row__suggestion-kcal"
               >{{ ingredient.kcalPer100g }} kcal · P:{{ ingredient.proteinPer100g }}g</span
+            >
+          </button>
+        }
+        @if (search.products().length > 0 || search.productStatus() === 'searching') {
+          <p class="ingredient-row__suggestion-group">
+            In stores <span>· Open Food Facts</span>
+            @if (search.productStatus() === 'searching') {
+              <span>· looking…</span>
+            }
+          </p>
+        }
+        @for (product of search.products(); track product.ciqualCode) {
+          <button type="button" (mousedown)="pick(product)">
+            <span class="ingredient-row__suggestion-name">
+              {{ product.nameFr }}
+              @if (product.brand) {
+                <small class="ingredient-row__suggestion-brand">{{ product.brand }}</small>
+              }
+            </span>
+            <span class="ingredient-row__suggestion-kcal"
+              >{{ product.kcalPer100g | number: '1.0-0' }} kcal · P:{{
+                product.proteinPer100g
+              }}g</span
             >
           </button>
         }
@@ -87,7 +118,7 @@
       class="ingredient-row__unit"
       [ngModel]="line().unit"
       [disabled]="readonly()"
-      (ngModelChange)="changed.emit({ unit: $event })"
+      (ngModelChange)="changeUnit($event)"
     >
       @for (unit of units; track unit) {
         <option [value]="unit">{{ unit }}</option>
@@ -97,12 +128,14 @@
     <button
       type="button"
       class="ingredient-row__macro-btn"
-      title="Edit macros per 100g"
+      title="Edit the macros per 100 g and the weights"
       [disabled]="readonly()"
       (click)="editMacros.emit()"
     >
       <span class="ingredient-row__macro-kcal">{{ kcal() | number: '1.0-0' }}</span>
-      <span class="ingredient-row__macro-label">kcal ✎</span>
+      <span class="ingredient-row__macro-label"
+        >kcal{{ weightHint() ? ' · ' + weightHint() : '' }} ✎</span
+      >
     </button>
   </div>
 </div>

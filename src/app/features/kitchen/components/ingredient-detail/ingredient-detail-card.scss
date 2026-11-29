@@ -53,6 +53,14 @@
   color: var(--k-stone-400);
 }
 
+.ingredient-detail__link {
+  display: inline-block;
+  margin-top: 0.5rem;
+  color: var(--k-saffron-700);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
 .ingredient-detail__empty {
   margin: 0;
   color: var(--k-stone-500);

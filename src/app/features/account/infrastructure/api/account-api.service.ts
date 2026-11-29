@@ -118,7 +118,17 @@ export class AccountApiService {
     return Array.isArray(value) && typeof value[0] === 'string' ? value[0] : null;
   }
 
+  /* One save at a time: each reads the attributes the previous one wrote, so the theme, the cast and the Center
+     style changed in quick succession never undo each other on the account. */
   async saveAttribute(name: string, value: string): Promise<void> {
+    const write = this.attributeWrites.then(() => this.writeAttribute(name, value));
+    this.attributeWrites = write.catch(() => undefined);
+    return write;
+  }
+
+  private attributeWrites: Promise<unknown> = Promise.resolve();
+
+  private async writeAttribute(name: string, value: string): Promise<void> {
     const { userProfileMetadata: _metadata, ...fields } = await this.api.json<ProfileResponse>(
       this.url('/'),
     );

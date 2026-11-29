@@ -1,6 +1,9 @@
 <div class="ingredient-detail">
   <header class="ingredient-detail__head">
     <h3>{{ ingredient().nameFr }}</h3>
+    @if (ingredient().brand; as brand) {
+      <p class="ingredient-detail__scientific">{{ brand }}</p>
+    }
     @if (ingredient().scientificName; as scientificName) {
       <p class="ingredient-detail__scientific">{{ scientificName }}</p>
     }
@@ -8,14 +11,23 @@
       <p class="ingredient-detail__breadcrumb">{{ breadcrumb().join(' › ') }}</p>
     }
     <div class="ingredient-detail__meta">
-      <span class="ingredient-detail__badge">{{ ingredient().source }}</span>
-      @if (ingredient().sourceVersion) {
+      <span class="ingredient-detail__badge">{{ source() }}</span>
+      @if (ingredient().sourceVersion && ingredient().sourceVersion !== source()) {
         <span class="ingredient-detail__badge ingredient-detail__badge--muted">{{
           ingredient().sourceVersion
         }}</span>
       }
-      <span class="ingredient-detail__code">{{ ingredient().ciqualCode }}</span>
+      @if (barcode(); as barcode) {
+        <span class="ingredient-detail__code">EAN {{ barcode }}</span>
+      } @else {
+        <span class="ingredient-detail__code">{{ ingredient().ciqualCode }}</span>
+      }
     </div>
+    @if (page(); as page) {
+      <a class="ingredient-detail__link" [href]="page" target="_blank" rel="noopener noreferrer"
+        >See the label on Open Food Facts ↗</a
+      >
+    }
   </header>
 
   @if (sections().length === 0) {

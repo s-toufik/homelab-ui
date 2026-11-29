@@ -36,6 +36,13 @@
   }
 }
 
+/* Nothing to save: a quiet outline in the theme's colour instead of the filled button. */
+.version-history__save--clean {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+}
+
 .version-history__save--busy svg {
   animation: version-history-spin 0.9s linear infinite;
 }

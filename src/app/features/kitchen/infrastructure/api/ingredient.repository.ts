@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import type { Ingredient } from '../../domain/ingredient';
+import type { Ingredient, ProductSearch } from '../../domain/ingredient';
 import type {
   FoodClassification,
   NutritionalComposition,
@@ -10,6 +10,7 @@ interface IngredientJson {
   readonly ciqual_code: string;
   readonly name_fr: string;
   readonly scientific_name: string | null;
+  readonly brand?: string | null;
   readonly classification: FoodClassification;
   readonly kcal_per_100g: number;
   readonly protein_per_100g: number;
@@ -18,6 +19,8 @@ interface IngredientJson {
   readonly source: string;
   readonly source_version: string;
   readonly nutrition: NutritionalComposition;
+  readonly grams_per_piece?: number | null;
+  readonly density?: number | null;
 }
 
 function fromJson(json: IngredientJson): Ingredient {
@@ -25,6 +28,7 @@ function fromJson(json: IngredientJson): Ingredient {
     ciqualCode: json.ciqual_code,
     nameFr: json.name_fr,
     scientificName: json.scientific_name,
+    brand: json.brand ?? null,
     classification: json.classification,
     kcalPer100g: json.kcal_per_100g,
     proteinPer100g: json.protein_per_100g,
@@ -33,6 +37,8 @@ function fromJson(json: IngredientJson): Ingredient {
     source: json.source,
     sourceVersion: json.source_version,
     nutrition: json.nutrition,
+    gramsPerPiece: json.grams_per_piece ?? null,
+    density: json.density ?? null,
   };
 }
 
@@ -45,6 +51,18 @@ export class IngredientRepository {
       `/v1/ingredients?q=${encodeURIComponent(query)}&limit=${limit}`,
     );
     return ingredients.map(fromJson);
+  }
+
+  /** Store products imported from Open Food Facts; a kitchen service without them answers as unavailable. */
+  async searchProducts(query: string, limit = 8): Promise<ProductSearch> {
+    try {
+      const { products } = await this.client.get<{ products: IngredientJson[] }>(
+        `/v1/products?q=${encodeURIComponent(query)}&limit=${limit}`,
+      );
+      return { products: products.map(fromJson), status: 'ok' };
+    } catch {
+      return { products: [], status: 'unavailable' };
+    }
   }
 
   async listAll(limit = 50, offset = 0): Promise<Ingredient[]> {

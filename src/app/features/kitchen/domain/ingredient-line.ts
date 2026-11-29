@@ -1,6 +1,7 @@
-import { toGrams, type Unit } from './unit';
+import { toGrams, type Unit, type UnitWeights } from './unit';
 
-export interface IngredientLine {
+/** A recipe line; its own weights (a piece, a density) come from the ingredient picked, or by hand. */
+export interface IngredientLine extends UnitWeights {
   readonly name: string;
   readonly quantity: number;
   readonly unit: Unit;
@@ -12,7 +13,7 @@ export interface IngredientLine {
 }
 
 export function lineGrams(line: IngredientLine): number {
-  return toGrams(line.quantity, line.unit);
+  return toGrams(line.quantity, line.unit, line);
 }
 
 export function lineKcal(line: IngredientLine): number {
