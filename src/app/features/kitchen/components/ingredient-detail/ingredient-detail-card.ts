@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import type { Ingredient } from '../../domain/ingredient';
+import { barcodeOf, productPage, sourceName, type Ingredient } from '../../domain/ingredient';
 import { nutrientSections } from '../../domain/nutritional-composition';
 
 @Component({
@@ -20,4 +20,9 @@ export class IngredientDetailCard {
       classification.sub_subgroup_name,
     ].filter(Boolean);
   });
+
+  protected readonly source = computed(() => sourceName(this.ingredient().source));
+  /** A store product shows its barcode and a link to its label on Open Food Facts. */
+  protected readonly barcode = computed(() => barcodeOf(this.ingredient().ciqualCode));
+  protected readonly page = computed(() => productPage(this.ingredient().ciqualCode));
 }

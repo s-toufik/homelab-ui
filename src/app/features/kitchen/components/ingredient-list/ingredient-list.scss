@@ -170,6 +170,20 @@
   }
 }
 
+.ingredient-modal__subhead {
+  margin: 0 0 0.2rem;
+  font-family: var(--k-font-sans);
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--k-ink);
+}
+
+.ingredient-modal__hint {
+  margin: 0 0 0.75rem;
+  font-size: 0.78rem;
+  color: var(--k-stone-500);
+}
+
 .ingredient-modal__actions {
   display: flex;
   align-items: center;

@@ -12,6 +12,8 @@ interface IngredientLineJson {
   readonly carb_per_100g: number;
   readonly fat_per_100g: number;
   readonly ingredient_ref_id?: string | null;
+  readonly grams_per_piece?: number | null;
+  readonly density?: number | null;
 }
 
 interface StepJson {
@@ -126,6 +128,8 @@ function lineToJson(line: IngredientLine): IngredientLineJson {
     carb_per_100g: line.carbPer100g,
     fat_per_100g: line.fatPer100g,
     ingredient_ref_id: line.ingredientRefId ?? null,
+    grams_per_piece: line.gramsPerPiece ?? null,
+    density: line.density ?? null,
   };
 }
 
@@ -139,6 +143,8 @@ function lineFromJson(json: IngredientLineJson): IngredientLine {
     carbPer100g: json.carb_per_100g,
     fatPer100g: json.fat_per_100g,
     ingredientRefId: json.ingredient_ref_id ?? undefined,
+    gramsPerPiece: json.grams_per_piece ?? undefined,
+    density: json.density ?? undefined,
   };
 }
 

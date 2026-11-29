@@ -126,6 +126,32 @@
   color: var(--k-stone-500);
 }
 
+/* "In stores": the products from Open Food Facts, after the catalog's foods. */
+.ingredient-row__suggestion-group {
+  margin: 0;
+  padding: 0.45rem 0.9rem 0.3rem;
+  border-bottom: 1px solid var(--k-stone-100);
+  background: var(--k-parchment);
+  color: var(--k-stone-500);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  span {
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
+.ingredient-row__suggestion-brand {
+  margin-left: 0.35rem;
+  color: var(--k-saffron-700);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
 .ingredient-row__controls {
   display: flex;
   align-items: center;

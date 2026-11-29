@@ -1,7 +1,7 @@
 <div class="hl-page">
   <app-page-header
     title="Ingredients"
-    summary="The shared macro catalog — CIQUAL entries plus anything added from a recipe."
+    summary="The shared macro catalog — CIQUAL entries plus anything added from a recipe. A search also finds store products sold in France, from Open Food Facts."
   >
     <a class="hl-btn" routerLink="/kitchen">Back to atelier</a>
   </app-page-header>
@@ -24,15 +24,17 @@
     <p class="hl-error" role="alert">{{ error() }}</p>
   }
 
-  @if (state() === 'loading' && ingredients().length === 0) {
+  @if (state() === 'loading' && rows().length === 0) {
     <p class="hl-empty">Loading ingredients…</p>
   } @else if (error()) {
-  } @else if (ingredients().length === 0) {
+  } @else if (rows().length === 0) {
     <p class="hl-empty">
       {{
-        searching()
-          ? 'No ingredients match "' + search().trim() + '".'
-          : 'No ingredients in the catalog yet.'
+        !searching()
+          ? 'No ingredients in the catalog yet.'
+          : productStatus() === 'searching'
+            ? 'Looking in stores…'
+            : 'No ingredients match "' + search().trim() + '".'
       }}
     </p>
   } @else {
@@ -50,12 +52,17 @@
           </tr>
         </thead>
         <tbody>
-          @for (ingredient of ingredients(); track ingredient.ciqualCode) {
+          @for (ingredient of rows(); track ingredient.ciqualCode) {
             <tr>
-              <td>{{ ingredient.nameFr }}</td>
+              <td>
+                {{ ingredient.nameFr }}
+                @if (ingredient.brand) {
+                  <span class="hl-muted">· {{ ingredient.brand }}</span>
+                }
+              </td>
               <td>
                 <span class="hl-badge" [class.hl-badge--ok]="ingredient.source === 'custom'">
-                  {{ ingredient.source }}
+                  {{ sourceName(ingredient.source) }}
                 </span>
               </td>
               <td class="hl-num">{{ ingredient.kcalPer100g }}</td>
@@ -78,12 +85,17 @@
     </div>
 
     <ul class="ingredients-page__cards">
-      @for (ingredient of ingredients(); track ingredient.ciqualCode) {
+      @for (ingredient of rows(); track ingredient.ciqualCode) {
         <li class="hl-card ingredients-page__card">
           <div class="hl-row ingredients-page__card-head">
-            <strong>{{ ingredient.nameFr }}</strong>
+            <strong
+              >{{ ingredient.nameFr }}
+              @if (ingredient.brand) {
+                <span class="hl-muted">· {{ ingredient.brand }}</span>
+              }
+            </strong>
             <span class="hl-badge" [class.hl-badge--ok]="ingredient.source === 'custom'">
-              {{ ingredient.source }}
+              {{ sourceName(ingredient.source) }}
             </span>
           </div>
           <span class="hl-muted"
@@ -103,9 +115,15 @@
 
     @if (searching()) {
       <p class="hl-muted ingredients-page__count">
-        {{ ingredients().length }} result{{ ingredients().length === 1 ? '' : 's' }} for "{{
-          search().trim()
-        }}"
+        {{ ingredients().length }} in the catalog{{
+          products().length > 0 ? ', ' + products().length + ' in stores' : ''
+        }}
+        for "{{ search().trim() }}"
+        @if (productStatus() === 'searching') {
+          · looking in stores…
+        } @else if (productStatus() === 'unavailable') {
+          · store products are unavailable
+        }
       </p>
     } @else {
       <div class="hl-row ingredients-page__pager">
@@ -129,6 +147,19 @@
       </div>
     }
   }
+
+  <p class="hl-muted ingredients-page__attribution">
+    Store products contain data from
+    <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener noreferrer"
+      >Open Food Facts</a
+    >, available under the
+    <a
+      href="https://opendatacommons.org/licenses/odbl/1-0/"
+      target="_blank"
+      rel="noopener noreferrer"
+      >Open Database License</a
+    >.
+  </p>
 </div>
 
 <app-ingredient-detail-modal [ciqualCode]="detailCode()" (closed)="detailCode.set(null)" />
