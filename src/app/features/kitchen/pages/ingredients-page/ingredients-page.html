@@ -15,6 +15,17 @@
       [ngModel]="search()"
       (ngModelChange)="onSearchInput($event)"
     />
+    <select
+      class="hl-input"
+      aria-label="Source"
+      [ngModel]="source()"
+      (ngModelChange)="onSourceChange($event)"
+    >
+      <option value="">All sources</option>
+      @for (option of sources; track option) {
+        <option [value]="option">{{ sourceName(option) }}</option>
+      }
+    </select>
     @if (search()) {
       <button type="button" class="hl-btn hl-btn--small" (click)="clearSearch()">Clear</button>
     }
@@ -28,15 +39,7 @@
     <p class="hl-empty">Loading ingredients…</p>
   } @else if (error()) {
   } @else if (rows().length === 0) {
-    <p class="hl-empty">
-      {{
-        !searching()
-          ? 'No ingredients in the catalog yet.'
-          : productStatus() === 'searching'
-            ? 'Looking in stores…'
-            : 'No ingredients match "' + search().trim() + '".'
-      }}
-    </p>
+    <p class="hl-empty">{{ emptyMessage() }}</p>
   } @else {
     <div class="hl-table-wrap ingredients-page__table">
       <table class="hl-table">
@@ -115,10 +118,7 @@
 
     @if (searching()) {
       <p class="hl-muted ingredients-page__count">
-        {{ ingredients().length }} in the catalog{{
-          products().length > 0 ? ', ' + products().length + ' in stores' : ''
-        }}
-        for "{{ search().trim() }}"
+        {{ resultCount() }}
         @if (productStatus() === 'searching') {
           · looking in stores…
         } @else if (productStatus() === 'unavailable') {

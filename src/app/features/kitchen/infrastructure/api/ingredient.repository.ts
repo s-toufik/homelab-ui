@@ -46,14 +46,10 @@ function fromJson(json: IngredientJson): Ingredient {
 export class IngredientRepository {
   private readonly client = inject(KitchenApiClient);
 
-  async search(query: string, limit = 20): Promise<Ingredient[]> {
-    const { ingredients } = await this.client.get<{ ingredients: IngredientJson[] }>(
-      `/v1/ingredients?q=${encodeURIComponent(query)}&limit=${limit}`,
-    );
-    return ingredients.map(fromJson);
+  async search(query: string, limit = 20, source: string | null = null): Promise<Ingredient[]> {
+    return this.list(new URLSearchParams({ q: query, limit: `${limit}` }), source);
   }
 
-  /** Store products imported from Open Food Facts; a kitchen service without them answers as unavailable. */
   async searchProducts(query: string, limit = 8): Promise<ProductSearch> {
     try {
       const { products } = await this.client.get<{ products: IngredientJson[] }>(
@@ -65,11 +61,8 @@ export class IngredientRepository {
     }
   }
 
-  async listAll(limit = 50, offset = 0): Promise<Ingredient[]> {
-    const { ingredients } = await this.client.get<{ ingredients: IngredientJson[] }>(
-      `/v1/ingredients?limit=${limit}&offset=${offset}`,
-    );
-    return ingredients.map(fromJson);
+  async listAll(limit = 50, offset = 0, source: string | null = null): Promise<Ingredient[]> {
+    return this.list(new URLSearchParams({ limit: `${limit}`, offset: `${offset}` }), source);
   }
 
   async get(ciqualCode: string): Promise<Ingredient> {
@@ -96,5 +89,13 @@ export class IngredientRepository {
       fat_per_100g: macros.fatPer100g,
     });
     return fromJson(json);
+  }
+
+  private async list(params: URLSearchParams, source: string | null): Promise<Ingredient[]> {
+    if (source) params.set('source', source);
+    const { ingredients } = await this.client.get<{ ingredients: IngredientJson[] }>(
+      `/v1/ingredients?${params}`,
+    );
+    return ingredients.map(fromJson);
   }
 }
