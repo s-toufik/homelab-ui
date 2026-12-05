@@ -115,15 +115,6 @@ export const STACK_SERVICES: readonly StackService[] = [
     links: [{ label: 'Metrics', route: '/metrics' }],
   },
   {
-    id: 'kafka-exporter',
-    label: 'kafka-exporter',
-    group: 'Observability',
-    folder: 'observability/kafka-exporter',
-    description: 'Kafka metrics for Prometheus.',
-    check: health('kafka-exporter'),
-    links: [{ label: 'Metrics', port: 9308, path: '/metrics' }],
-  },
-  {
     id: 'mongodb-exporter',
     label: 'mongodb-exporter',
     group: 'Observability',
@@ -151,23 +142,15 @@ export const STACK_SERVICES: readonly StackService[] = [
     links: [{ label: 'Traces', route: '/traces' }],
   },
   {
-    id: 'otel-collector',
-    label: 'OTel Collector',
-    group: 'Observability',
-    folder: 'observability/otel-collector',
-    description: "Receives your apps' traces, metrics and logs.",
-    check: health('otel-collector'),
-    links: [],
-    connection: 'grpc {host}:4317 · http http://{host}:4318',
-  },
-  {
     id: 'alloy',
     label: 'Alloy',
     group: 'Observability',
     folder: 'observability/alloy',
-    description: 'Collects host metrics and container logs.',
+    description:
+      "Receives your apps' traces, metrics and logs (OTLP); collects host, container and Kafka metrics and pod logs.",
     check: health('alloy'),
     links: [{ label: 'Pipeline', route: '/pipeline' }],
+    connection: 'grpc {host}:4317 · http http://{host}:4318',
   },
   {
     id: 'grafana',
