@@ -54,19 +54,22 @@ export class IngredientsPage {
 
   protected readonly emptyMessage = computed(() => {
     const query = this.search().trim();
+    const storesUnavailable = this.productStatus() === 'unavailable';
     if (this.productStatus() === 'searching') return 'Looking in stores…';
     if (!this.showsCatalog()) {
       if (query.length < MIN_PRODUCT_SEARCH_LENGTH) {
         return 'Type three letters or more to find store products.';
       }
-      if (this.productStatus() === 'unavailable') return 'Store products are unavailable.';
+      if (storesUnavailable) return 'Store products are unavailable.';
     }
     if (!this.searching()) {
       return this.source()
         ? 'No ingredients from this source yet.'
         : 'No ingredients in the catalog yet.';
     }
-    return `No ingredients match "${query}".`;
+    return storesUnavailable
+      ? `No ingredients match "${query}", and store products are unavailable.`
+      : `No ingredients match "${query}".`;
   });
 
   protected readonly resultCount = computed(() => {
