@@ -24,7 +24,7 @@ describe('store products', () => {
   it('names each source', () => {
     expect(sourceName('ciqual')).toBe('CIQUAL');
     expect(sourceName('openfoodfacts')).toBe('Open Food Facts');
-    expect(sourceName('custom')).toBe('Added here');
+    expect(sourceName('custom')).toBe('Custom');
     expect(sourceName('elsewhere')).toBe('elsewhere');
   });
 });

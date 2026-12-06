@@ -8,17 +8,13 @@ import {
   STORE_PRODUCT_SOURCE,
   sourceName,
   type Ingredient,
-  type ProductSearch,
 } from '../../domain/ingredient';
 import { IngredientRepository } from '../../infrastructure/api/ingredient.repository';
 
 const PAGE_SIZE = 50;
-const SEARCH_LIMIT = 200;
 const SEARCH_DEBOUNCE_MS = 250;
 const MIN_SEARCH_LENGTH = 2;
-const PRODUCT_DEBOUNCE_MS = 300;
 const MIN_PRODUCT_SEARCH_LENGTH = 3;
-const PRODUCT_LIMIT = 12;
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -31,7 +27,7 @@ type LoadState = 'loading' | 'ready' | 'error';
 export class IngredientsPage {
   private readonly repository = inject(IngredientRepository);
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
-  private productTimer: ReturnType<typeof setTimeout> | null = null;
+  private latestRequest = 0;
 
   protected readonly pageSize = PAGE_SIZE;
   protected readonly sources = INGREDIENT_SOURCES;
@@ -42,60 +38,54 @@ export class IngredientsPage {
   protected readonly offset = signal(0);
   protected readonly search = signal('');
   protected readonly source = signal('');
-  protected readonly searching = computed(() => this.search().trim().length >= MIN_SEARCH_LENGTH);
-  protected readonly showsCatalog = computed(() => this.source() !== STORE_PRODUCT_SOURCE);
-  protected readonly showsProducts = computed(
-    () => !this.source() || this.source() === STORE_PRODUCT_SOURCE,
-  );
   protected readonly detailCode = signal<string | null>(null);
-  protected readonly products = signal<readonly Ingredient[]>([]);
-  protected readonly productStatus = signal<'idle' | 'searching' | ProductSearch['status']>('idle');
-  protected readonly rows = computed(() => [...this.ingredients(), ...this.products()]);
+  protected readonly query = computed(() => {
+    const query = this.search().trim();
+    return query.length >= MIN_SEARCH_LENGTH ? query : '';
+  });
+  private readonly pickedSources = computed(() =>
+    this.source() ? [this.source()] : INGREDIENT_SOURCES,
+  );
 
   protected readonly emptyMessage = computed(() => {
-    const query = this.search().trim();
-    const storesUnavailable = this.productStatus() === 'unavailable';
-    if (this.productStatus() === 'searching') return 'Looking in stores…';
-    if (!this.showsCatalog()) {
-      if (query.length < MIN_PRODUCT_SEARCH_LENGTH) {
-        return 'Type three letters or more to find store products.';
-      }
-      if (storesUnavailable) return 'Store products are unavailable.';
+    const query = this.query();
+    const storesOnly = this.source() === STORE_PRODUCT_SOURCE;
+    if (storesOnly && query && query.length < MIN_PRODUCT_SEARCH_LENGTH) {
+      return 'Type three letters or more to search store products.';
     }
-    if (!this.searching()) {
-      return this.source()
-        ? 'No ingredients from this source yet.'
-        : 'No ingredients in the catalog yet.';
-    }
-    return storesUnavailable
-      ? `No ingredients match "${query}", and store products are unavailable.`
-      : `No ingredients match "${query}".`;
+    if (query) return `No ingredients match "${query}".`;
+    return this.source() ? 'No ingredients from this source yet.' : 'No ingredients yet.';
   });
 
-  protected readonly resultCount = computed(() => {
-    const counts = [];
-    if (this.showsCatalog()) counts.push(`${this.ingredients().length} in the catalog`);
-    if (!this.showsCatalog() || this.products().length > 0) {
-      counts.push(`${this.products().length} in stores`);
-    }
-    return `${counts.join(', ')} for "${this.search().trim()}"`;
+  protected readonly pageLabel = computed(() => {
+    const range = `${this.offset() + 1}–${this.offset() + this.ingredients().length}`;
+    return this.query() ? `${range} for "${this.query()}"` : range;
   });
-
-  protected openDetails(ciqualCode: string): void {
-    this.detailCode.set(ciqualCode);
-  }
 
   constructor() {
     void this.load();
   }
 
+  protected openDetails(ciqualCode: string): void {
+    this.detailCode.set(ciqualCode);
+  }
+
   async load(): Promise<void> {
+    const request = ++this.latestRequest;
     this.state.set('loading');
     this.error.set(null);
     try {
-      this.ingredients.set(await this.fetchCatalog());
+      const page = await this.repository.browse(
+        this.query(),
+        this.pickedSources(),
+        PAGE_SIZE,
+        this.offset(),
+      );
+      if (request !== this.latestRequest) return;
+      this.ingredients.set(page);
       this.state.set('ready');
     } catch (error) {
+      if (request !== this.latestRequest) return;
       this.error.set((error as Error).message);
       this.state.set('error');
     }
@@ -103,26 +93,17 @@ export class IngredientsPage {
 
   protected onSearchInput(value: string): void {
     this.search.set(value);
-    this.offset.set(0);
-    if (this.searchTimer) clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => void this.load(), SEARCH_DEBOUNCE_MS);
-    this.searchProducts(value);
+    this.restart(SEARCH_DEBOUNCE_MS);
   }
 
   protected onSourceChange(value: string): void {
-    if (this.searchTimer) clearTimeout(this.searchTimer);
     this.source.set(value);
-    this.offset.set(0);
-    this.searchProducts(this.search());
-    void this.load();
+    this.restart(0);
   }
 
   protected clearSearch(): void {
-    if (this.searchTimer) clearTimeout(this.searchTimer);
     this.search.set('');
-    this.offset.set(0);
-    this.searchProducts('');
-    void this.load();
+    this.restart(0);
   }
 
   protected previous(): void {
@@ -136,31 +117,13 @@ export class IngredientsPage {
     void this.load();
   }
 
-  protected readonly pageFirst = () => this.offset() + 1;
-  protected readonly pageLast = () => this.offset() + this.ingredients().length;
-
-  private fetchCatalog(): Promise<readonly Ingredient[]> {
-    if (!this.showsCatalog()) return Promise.resolve([]);
-    const source = this.source() || null;
-    return this.searching()
-      ? this.repository.search(this.search().trim(), SEARCH_LIMIT, source)
-      : this.repository.listAll(PAGE_SIZE, this.offset(), source);
-  }
-
-  private searchProducts(value: string): void {
-    if (this.productTimer) clearTimeout(this.productTimer);
-    const query = value.trim();
-    if (!this.showsProducts() || query.length < MIN_PRODUCT_SEARCH_LENGTH) {
-      this.products.set([]);
-      this.productStatus.set('idle');
+  private restart(delayMs: number): void {
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.offset.set(0);
+    if (delayMs === 0) {
+      void this.load();
       return;
     }
-    this.productStatus.set('searching');
-    this.productTimer = setTimeout(async () => {
-      const { products, status } = await this.repository.searchProducts(query, PRODUCT_LIMIT);
-      if (this.search().trim() !== query || !this.showsProducts()) return;
-      this.products.set(products);
-      this.productStatus.set(status);
-    }, PRODUCT_DEBOUNCE_MS);
+    this.searchTimer = setTimeout(() => void this.load(), delayMs);
   }
 }

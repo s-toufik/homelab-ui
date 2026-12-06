@@ -26,7 +26,7 @@ const PRODUCT_PREFIX = 'off:';
 export const STORE_PRODUCT_SOURCE = 'openfoodfacts';
 const SOURCE_NAMES: Readonly<Record<string, string>> = {
   ciqual: 'CIQUAL',
-  custom: 'Added here',
+  custom: 'Custom',
   [STORE_PRODUCT_SOURCE]: 'Open Food Facts',
 };
 export const INGREDIENT_SOURCES: readonly string[] = Object.keys(SOURCE_NAMES);

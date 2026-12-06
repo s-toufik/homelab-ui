@@ -46,8 +46,19 @@ function fromJson(json: IngredientJson): Ingredient {
 export class IngredientRepository {
   private readonly client = inject(KitchenApiClient);
 
-  async search(query: string, limit = 20, source: string | null = null): Promise<Ingredient[]> {
-    return this.list(new URLSearchParams({ q: query, limit: `${limit}` }), source);
+  async search(query: string, limit = 20): Promise<Ingredient[]> {
+    return this.list(new URLSearchParams({ q: query, limit: `${limit}` }));
+  }
+
+  async browse(
+    query: string,
+    sources: readonly string[],
+    limit: number,
+    offset: number,
+  ): Promise<Ingredient[]> {
+    const params = new URLSearchParams({ q: query, limit: `${limit}`, offset: `${offset}` });
+    for (const source of sources) params.append('source', source);
+    return this.list(params);
   }
 
   async searchProducts(query: string, limit = 8): Promise<ProductSearch> {
@@ -59,10 +70,6 @@ export class IngredientRepository {
     } catch {
       return { products: [], status: 'unavailable' };
     }
-  }
-
-  async listAll(limit = 50, offset = 0, source: string | null = null): Promise<Ingredient[]> {
-    return this.list(new URLSearchParams({ limit: `${limit}`, offset: `${offset}` }), source);
   }
 
   async get(ciqualCode: string): Promise<Ingredient> {
@@ -91,8 +98,7 @@ export class IngredientRepository {
     return fromJson(json);
   }
 
-  private async list(params: URLSearchParams, source: string | null): Promise<Ingredient[]> {
-    if (source) params.set('source', source);
+  private async list(params: URLSearchParams): Promise<Ingredient[]> {
     const { ingredients } = await this.client.get<{ ingredients: IngredientJson[] }>(
       `/v1/ingredients?${params}`,
     );

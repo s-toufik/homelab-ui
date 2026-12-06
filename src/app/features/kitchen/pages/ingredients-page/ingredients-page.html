@@ -1,7 +1,7 @@
 <div class="hl-page">
   <app-page-header
     title="Ingredients"
-    summary="The shared macro catalog — CIQUAL entries plus anything added from a recipe. A search also finds store products sold in France, from Open Food Facts."
+    summary="The shared macro catalog — CIQUAL entries and custom ones added from a recipe, then store products sold in France from Open Food Facts, most scanned first."
   >
     <a class="hl-btn" routerLink="/kitchen">Back to atelier</a>
   </app-page-header>
@@ -35,10 +35,10 @@
     <p class="hl-error" role="alert">{{ error() }}</p>
   }
 
-  @if (state() === 'loading' && rows().length === 0) {
+  @if (state() === 'loading' && ingredients().length === 0) {
     <p class="hl-empty">Loading ingredients…</p>
   } @else if (error()) {
-  } @else if (rows().length === 0) {
+  } @else if (ingredients().length === 0) {
     <p class="hl-empty">{{ emptyMessage() }}</p>
   } @else {
     <div class="hl-table-wrap ingredients-page__table">
@@ -55,7 +55,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (ingredient of rows(); track ingredient.ciqualCode) {
+          @for (ingredient of ingredients(); track ingredient.ciqualCode) {
             <tr>
               <td>
                 {{ ingredient.nameFr }}
@@ -88,7 +88,7 @@
     </div>
 
     <ul class="ingredients-page__cards">
-      @for (ingredient of rows(); track ingredient.ciqualCode) {
+      @for (ingredient of ingredients(); track ingredient.ciqualCode) {
         <li class="hl-card ingredients-page__card">
           <div class="hl-row ingredients-page__card-head">
             <strong
@@ -116,36 +116,25 @@
       }
     </ul>
 
-    @if (searching()) {
-      <p class="hl-muted ingredients-page__count">
-        {{ resultCount() }}
-        @if (productStatus() === 'searching') {
-          · looking in stores…
-        } @else if (productStatus() === 'unavailable') {
-          · store products are unavailable
-        }
-      </p>
-    } @else {
-      <div class="hl-row ingredients-page__pager">
-        <button
-          type="button"
-          class="hl-btn hl-btn--small"
-          [disabled]="offset() === 0 || state() === 'loading'"
-          (click)="previous()"
-        >
-          ‹ Previous
-        </button>
-        <span class="hl-muted">{{ pageFirst() }}–{{ pageLast() }}</span>
-        <button
-          type="button"
-          class="hl-btn hl-btn--small"
-          [disabled]="ingredients().length < pageSize || state() === 'loading'"
-          (click)="next()"
-        >
-          Next ›
-        </button>
-      </div>
-    }
+    <div class="hl-row ingredients-page__pager">
+      <button
+        type="button"
+        class="hl-btn hl-btn--small"
+        [disabled]="offset() === 0 || state() === 'loading'"
+        (click)="previous()"
+      >
+        ‹ Previous
+      </button>
+      <span class="hl-muted">{{ pageLabel() }}</span>
+      <button
+        type="button"
+        class="hl-btn hl-btn--small"
+        [disabled]="ingredients().length < pageSize || state() === 'loading'"
+        (click)="next()"
+      >
+        Next ›
+      </button>
+    </div>
   }
 
   <p class="hl-muted ingredients-page__attribution">

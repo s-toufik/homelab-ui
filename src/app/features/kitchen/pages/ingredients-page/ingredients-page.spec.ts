@@ -1,54 +1,44 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { Ingredient, ProductSearch } from '../../domain/ingredient';
+import type { Ingredient } from '../../domain/ingredient';
 import { IngredientRepository } from '../../infrastructure/api/ingredient.repository';
 import { IngredientsPage } from './ingredients-page';
 
-const onion = {
-  ciqualCode: '20047',
-  nameFr: 'Oignon, cru',
-  brand: null,
-  source: 'ciqual',
-} as Ingredient;
-const crepes = {
-  ciqualCode: 'custom-1',
-  nameFr: 'Pâte à crêpes',
-  brand: null,
-  source: 'custom',
-} as Ingredient;
-const mayonnaise = {
-  ciqualCode: 'off:5000157076397',
-  nameFr: 'Mayonnaise',
-  brand: 'Heinz',
-  source: 'openfoodfacts',
-} as Ingredient;
+type BrowseCall = [string, readonly string[], number, number];
 
-function render(
-  catalog: Ingredient[] = [onion],
-  stores: ProductSearch = { products: [mayonnaise], status: 'ok' },
-) {
-  const calls = {
-    listAll: [] as unknown[][],
-    search: [] as unknown[][],
-    searchProducts: [] as string[],
-  };
+const EVERY_SOURCE = ['ciqual', 'custom', 'openfoodfacts'];
+
+function food(code: string, nameFr: string, source: string, brand: string | null = null) {
+  return { ciqualCode: code, nameFr, brand, source } as Ingredient;
+}
+
+const crepes = food('custom-1', 'Pâte à crêpes', 'custom');
+const mayonnaise = food('off:5000157076397', 'Mayonnaise', 'openfoodfacts', 'Heinz');
+const fullPage = Array.from({ length: 50 }, (_, index) =>
+  food(`${index}`, `Aliment ${index}`, 'ciqual'),
+);
+
+function answer([query, sources, , offset]: BrowseCall): Ingredient[] {
+  if (query === 'oig') return [food('20047', 'Oignon, cru', 'ciqual')];
+  if (sources.length === 1 && sources[0] === 'custom') return [crepes];
+  if (sources.length === 1 && sources[0] === 'openfoodfacts') {
+    return query.length > 0 && query.length < 3 ? [] : [mayonnaise];
+  }
+  return offset === 0 ? fullPage : [mayonnaise];
+}
+
+function render(delayMs: (query: string) => number = () => 0) {
+  const calls: BrowseCall[] = [];
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       {
         provide: IngredientRepository,
         useValue: {
-          listAll: async (...args: unknown[]) => {
-            calls.listAll.push(args);
-            return args[2] === 'custom' ? [crepes] : [onion, crepes];
-          },
-          search: async (...args: unknown[]) => {
-            calls.search.push(args);
-            return catalog;
-          },
-          searchProducts: async (query: string) => {
-            calls.searchProducts.push(query);
-            return stores;
+          browse: async (...call: BrowseCall) => {
+            calls.push(call);
+            await new Promise((resolve) => setTimeout(resolve, delayMs(call[0])));
+            return answer(call);
           },
         },
       },
@@ -59,8 +49,8 @@ function render(
   return { calls, fixture };
 }
 
-async function settle(fixture: ComponentFixture<IngredientsPage>): Promise<void> {
-  await vi.advanceTimersByTimeAsync(1000);
+async function settle(fixture: ComponentFixture<IngredientsPage>, ms = 1000): Promise<void> {
+  await vi.advanceTimersByTimeAsync(ms);
   fixture.detectChanges();
 }
 
@@ -74,6 +64,12 @@ function type(fixture: ComponentFixture<IngredientsPage>, query: string): void {
   const input: HTMLInputElement = fixture.nativeElement.querySelector('input[type="search"]');
   input.value = query;
   input.dispatchEvent(new Event('input'));
+}
+
+function button(fixture: ComponentFixture<IngredientsPage>, label: string): HTMLButtonElement {
+  return [...fixture.nativeElement.querySelectorAll('.ingredients-page__pager button')].find(
+    (element) => (element as HTMLButtonElement).textContent!.includes(label),
+  ) as HTMLButtonElement;
 }
 
 function names(fixture: ComponentFixture<IngredientsPage>): string[] {
@@ -98,65 +94,92 @@ describe('IngredientsPage', () => {
       (option as HTMLOptionElement).textContent!.trim(),
     );
 
-    expect(options).toEqual(['All sources', 'CIQUAL', 'Added here', 'Open Food Facts']);
+    expect(options).toEqual(['All sources', 'CIQUAL', 'Custom', 'Open Food Facts']);
+  });
+
+  it('opens on the first fifty of every source', async () => {
+    const { calls, fixture } = render();
+    await settle(fixture);
+
+    expect(calls).toEqual([['', EVERY_SOURCE, 50, 0]]);
+    expect(names(fixture)).toHaveLength(50);
+    expect(text(fixture)).toContain('1–50');
+  });
+
+  it('moves to the next page and back', async () => {
+    const { calls, fixture } = render();
+    await settle(fixture);
+
+    button(fixture, 'Next').click();
+    await settle(fixture);
+
+    expect(calls.at(-1)).toEqual(['', EVERY_SOURCE, 50, 50]);
+    expect(names(fixture)[0]).toContain('Mayonnaise');
+    expect(button(fixture, 'Next').disabled).toBe(true);
+
+    button(fixture, 'Previous').click();
+    await settle(fixture);
+
+    expect(calls.at(-1)).toEqual(['', EVERY_SOURCE, 50, 0]);
   });
 
   it('lists only the picked source, from its first page', async () => {
     const { calls, fixture } = render();
     await settle(fixture);
+    button(fixture, 'Next').click();
+    await settle(fixture);
 
     pickSource(fixture, 'custom');
     await settle(fixture);
 
-    expect(calls.listAll.at(-1)).toEqual([50, 0, 'custom']);
+    expect(calls.at(-1)).toEqual(['', ['custom'], 50, 0]);
     expect(names(fixture)).toEqual(['Pâte à crêpes']);
   });
 
-  it('leaves the stores alone when a catalog source is picked', async () => {
+  it('browses store products without a search', async () => {
     const { calls, fixture } = render();
-    pickSource(fixture, 'ciqual');
-
-    type(fixture, 'oignon');
-    await settle(fixture);
-
-    expect(calls.search.at(-1)).toEqual(['oignon', 200, 'ciqual']);
-    expect(calls.searchProducts).toEqual([]);
-    expect(names(fixture)).toEqual(['Oignon, cru']);
-  });
-
-  it('asks for a search when Open Food Facts is picked', async () => {
-    const { calls, fixture } = render();
-    await settle(fixture);
-    const listed = calls.listAll.length;
 
     pickSource(fixture, 'openfoodfacts');
     await settle(fixture);
 
-    expect(calls.listAll.length).toBe(listed);
-    expect(text(fixture)).toContain('Type three letters or more to find store products.');
-  });
-
-  it('searches only the stores when Open Food Facts is picked', async () => {
-    const { calls, fixture } = render();
-    pickSource(fixture, 'openfoodfacts');
-
-    type(fixture, 'mayo');
-    await settle(fixture);
-
-    expect(calls.search).toEqual([]);
-    expect(calls.searchProducts).toEqual(['mayo']);
+    expect(calls.at(-1)).toEqual(['', ['openfoodfacts'], 50, 0]);
     expect(names(fixture)[0]).toContain('Mayonnaise');
-    expect(text(fixture)).toContain('1 in stores for "mayo"');
   });
 
-  it('says the stores are unavailable when nothing else matched', async () => {
-    const { fixture } = render([], { products: [], status: 'unavailable' });
+  it('pages through a search', async () => {
+    const { calls, fixture } = render();
 
-    type(fixture, 'nutella');
+    type(fixture, ' oignon ');
+    await settle(fixture);
+    button(fixture, 'Next').click();
     await settle(fixture);
 
-    expect(text(fixture)).toContain(
-      'No ingredients match "nutella", and store products are unavailable.',
-    );
+    expect(calls.at(-1)).toEqual(['oignon', EVERY_SOURCE, 50, 50]);
+    expect(text(fixture)).toContain('51–51 for "oignon"');
+  });
+
+  it('asks for three letters to search store products alone', async () => {
+    const { fixture } = render();
+    pickSource(fixture, 'openfoodfacts');
+
+    type(fixture, 'ma');
+    await settle(fixture);
+
+    expect(text(fixture)).toContain('Type three letters or more to search store products.');
+  });
+
+  it('keeps the latest search when an earlier one answers last', async () => {
+    const { fixture } = render((query) => (query === 'oig' ? 2000 : 0));
+    await settle(fixture);
+    pickSource(fixture, 'custom');
+    await settle(fixture);
+
+    type(fixture, 'oig');
+    await settle(fixture, 300);
+    type(fixture, 'crep');
+    await settle(fixture, 3000);
+
+    expect(names(fixture)).toEqual(['Pâte à crêpes']);
+    expect(text(fixture)).toContain('for "crep"');
   });
 });
