@@ -1,6 +1,6 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { Ingredient } from '../../domain/ingredient';
+import type { Ingredient, ProductSearch } from '../../domain/ingredient';
 import { IngredientRepository } from '../../infrastructure/api/ingredient.repository';
 import { IngredientsPage } from './ingredients-page';
 
@@ -23,7 +23,10 @@ const mayonnaise = {
   source: 'openfoodfacts',
 } as Ingredient;
 
-function render() {
+function render(
+  catalog: Ingredient[] = [onion],
+  stores: ProductSearch = { products: [mayonnaise], status: 'ok' },
+) {
   const calls = {
     listAll: [] as unknown[][],
     search: [] as unknown[][],
@@ -41,11 +44,11 @@ function render() {
           },
           search: async (...args: unknown[]) => {
             calls.search.push(args);
-            return [onion];
+            return catalog;
           },
           searchProducts: async (query: string) => {
             calls.searchProducts.push(query);
-            return { products: [mayonnaise], status: 'ok' };
+            return stores;
           },
         },
       },
@@ -144,5 +147,16 @@ describe('IngredientsPage', () => {
     expect(calls.searchProducts).toEqual(['mayo']);
     expect(names(fixture)[0]).toContain('Mayonnaise');
     expect(text(fixture)).toContain('1 in stores for "mayo"');
+  });
+
+  it('says the stores are unavailable when nothing else matched', async () => {
+    const { fixture } = render([], { products: [], status: 'unavailable' });
+
+    type(fixture, 'nutella');
+    await settle(fixture);
+
+    expect(text(fixture)).toContain(
+      'No ingredients match "nutella", and store products are unavailable.',
+    );
   });
 });
