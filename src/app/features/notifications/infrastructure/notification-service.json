@@ -1,0 +1,6 @@
+{
+  "key": "notification-service",
+  "port": 8004,
+  "subpath": null,
+  "api": "/api/notifications"
+}
