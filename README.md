@@ -179,7 +179,7 @@ The Map (admins) draws the cluster in sections:
 
 Each card shows the service's live state from Kubernetes, refreshed every 30 seconds: ready, restarted today, failed, or a job's last run. Click a card to highlight what it talks to and what uses it, light up its tailnet port, and open its details: what it does, where it's reached, its image, and **Open**, **Logs**, **Metrics**, **Restart** (asks for confirmation) and **Ask about it**. Click a name in the details to move to that service.
 
-<img src="docs/screenshots/map.webp" alt="The map: networks and legend, the way in through caddy and oauth2-proxy, the ports open on the tailnet, the agent pipeline, then the server with its services as cards; backups is selected, showing its failed last run, what it talks to and its actions" />
+<img src="docs/screenshots/map.webp" alt="The map: networks and legend, the way in through caddy and oauth2-proxy, the ports open on the tailnet, the agent pipeline, then the server with its services as cards" />
 
 ## Tool pages
 
