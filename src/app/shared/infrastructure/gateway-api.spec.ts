@@ -44,4 +44,22 @@ describe('GatewayApi', () => {
     await expect(client.json('/api/b')).rejects.toThrow('409: topic exists');
     expect(verify).toHaveBeenCalledOnce();
   });
+
+  it('reads the detail a FastAPI service answers, plain or from its validation errors', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(new Response('{"detail":"Run already settled"}', { status: 409 }))
+        .mockResolvedValueOnce(
+          new Response('{"detail":[{"msg":"Field required","loc":["body","name"]}]}', {
+            status: 422,
+          }),
+        ),
+    );
+    const client = api();
+
+    await expect(client.json('/api/a')).rejects.toThrow('409: Run already settled');
+    await expect(client.json('/api/b')).rejects.toThrow('422: Field required');
+  });
 });

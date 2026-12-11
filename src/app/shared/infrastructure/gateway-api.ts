@@ -76,11 +76,18 @@ export class GatewayApi {
 async function errorMessage(response: Response): Promise<string> {
   const text = await response.text().catch(() => '');
   try {
-    const body = JSON.parse(text) as { message?: string; error?: string };
-    const detail = body.message ?? body.error;
+    const body = JSON.parse(text) as { message?: string; error?: string; detail?: unknown };
+    const detail = body.message ?? body.error ?? detailText(body.detail);
     if (detail) return `${response.status}: ${detail}`;
   } catch {
     if (text && text.length < 300) return `${response.status}: ${text.trim()}`;
   }
   return `The server answered ${response.status}.`;
+}
+
+function detailText(detail: unknown): string | undefined {
+  if (typeof detail === 'string') return detail;
+  const [first] = Array.isArray(detail) ? detail : [];
+  const message = (first as { msg?: unknown } | undefined)?.msg;
+  return typeof message === 'string' ? message : undefined;
 }
