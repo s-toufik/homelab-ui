@@ -56,7 +56,7 @@
         <button
           type="button"
           class="pane-group__icon"
-          aria-label="Auto-arrange blocks"
+          aria-label="Auto-arrange cards"
           title="Layout"
           (click)="arrange(document)"
         >
@@ -79,13 +79,22 @@
         >
           {{ document.saving() ? 'Saving…' : 'Save' }}
         </button>
+        @if (document.running()) {
+          <button type="button" class="pane-group__button" (click)="document.cancelRun()">
+            Cancel
+          </button>
+        }
         <button
           type="button"
           class="pane-group__button pane-group__button--primary"
           [disabled]="document.running()"
           (click)="document.run()"
         >
-          {{ document.running() ? 'Running…' : 'Run' }}
+          @if (document.running()) {
+            {{ document.runStatus() === 'RUNNING' ? 'Running…' : 'Queued…' }}
+          } @else {
+            Run
+          }
         </button>
       }
     </div>
@@ -97,6 +106,14 @@
         <div class="pane-group__error" role="alert">
           {{ error }}
           <button type="button" aria-label="Dismiss" (click)="document.saveError.set(null)">
+            ×
+          </button>
+        </div>
+      }
+      @if (document.runError(); as error) {
+        <div class="pane-group__error" role="alert">
+          {{ error }}
+          <button type="button" aria-label="Dismiss" (click)="document.runError.set(null)">
             ×
           </button>
         </div>

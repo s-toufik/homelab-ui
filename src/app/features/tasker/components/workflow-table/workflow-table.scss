@@ -1,0 +1,8 @@
+.workflow-table__row--selected {
+  background: var(--surface-hover);
+}
+
+.workflow-table__actions {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+}

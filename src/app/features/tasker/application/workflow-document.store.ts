@@ -1,18 +1,19 @@
 import { computed, signal } from '@angular/core';
-import type { BlockKind } from '../domain/block-kind';
-import { executeGraph, rootSeeds, upstreamOutput } from '../domain/graph-execution';
-import { groupBlocks, ungroupBlock } from '../domain/grouping';
+import type { CardConfig } from '../domain/card-catalog';
+import { cardResults, type RunDraft, type RunStatus } from '../domain/run';
+import { unwrapCard, wrapCards, type FirstPort } from '../domain/wrapping';
 import {
-  defaultConfig,
-  type BlockConfig,
-  type BlockResult,
-  type WorkflowBlock,
+  type CardResult,
+  type Workflow,
+  type WorkflowCard,
   type WorkflowConnection,
-  type WorkflowDocument,
+  type WorkflowDraft,
   type WorkflowGraph,
+  type WorkflowSchedule,
+  type WorkflowState,
 } from '../domain/workflow';
 import type { DocumentDraft } from '../infrastructure/storage/workspace-session.storage';
-import type { BlockExecutor } from './block-executor';
+import type { RunLauncher } from './run-launcher';
 
 const COLUMN_GAP = 260;
 const ROW_GAP = 130;
@@ -20,33 +21,42 @@ const ROW_GAP = 130;
 export class WorkflowDocumentStore {
   readonly id: string;
   readonly name;
-  readonly blocks;
+  readonly description;
+  readonly cards;
   readonly connections;
   readonly selectedIds = signal<readonly string[]>([]);
-  readonly results = signal<Readonly<Record<string, BlockResult>>>({});
+  readonly results = signal<Readonly<Record<string, CardResult>>>({});
   readonly running = signal(false);
+  readonly runId = signal<string | null>(null);
+  readonly runStatus = signal<RunStatus | null>(null);
+  readonly runError = signal<string | null>(null);
   readonly dirty;
   readonly persisted;
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
+  readonly state = signal<WorkflowState | null>(null);
+  readonly problems = signal<readonly string[]>([]);
+  readonly schedule = signal<WorkflowSchedule | null>(null);
 
-  readonly selectedBlocks = computed(() => {
+  readonly selectedCards = computed(() => {
     const ids = new Set(this.selectedIds());
-    return this.blocks().filter((block) => ids.has(block.id));
+    return this.cards().filter((card) => ids.has(card.id));
   });
-  readonly selectedBlock = computed(() => {
-    const selected = this.selectedBlocks();
+  readonly selectedCard = computed(() => {
+    const selected = this.selectedCards();
     return selected.length === 1 ? selected[0] : null;
   });
+  readonly archived = computed(() => this.state() === 'ARCHIVED');
 
   constructor(
     draft: DocumentDraft,
-    private readonly executor: BlockExecutor,
+    private readonly launcher: RunLauncher,
     private readonly newId: () => string,
   ) {
     this.id = draft.id;
     this.name = signal(draft.name);
-    this.blocks = signal<readonly WorkflowBlock[]>(draft.blocks);
+    this.description = signal(draft.description);
+    this.cards = signal<readonly WorkflowCard[]>(draft.cards);
     this.connections = signal<readonly WorkflowConnection[]>(draft.connections);
     this.dirty = signal(draft.dirty);
     this.persisted = signal(draft.persisted);
@@ -57,60 +67,70 @@ export class WorkflowDocumentStore {
     this.touch();
   }
 
-  addBlock(kind: BlockKind): string {
-    return this.addBlockWithConfig(defaultConfig(kind));
+  describe(description: string): void {
+    this.description.set(description);
+    this.touch();
   }
 
-  addBlockWithConfig(config: BlockConfig, label?: string): string {
-    const index = this.blocks().length;
+  addCard(config: CardConfig, label?: string): string {
+    const index = this.cards().length;
     const name = label?.trim();
-    const block: WorkflowBlock = {
+    const card: WorkflowCard = {
       id: this.newId(),
       x: 40 + (index % 4) * COLUMN_GAP,
       y: 40 + Math.floor(index / 4) * 150,
       ...(name ? { label: name } : {}),
       config,
     };
-    this.blocks.update((blocks) => [...blocks, block]);
-    this.selectedIds.set([block.id]);
+    this.cards.update((cards) => [...cards, card]);
+    this.selectedIds.set([card.id]);
     this.touch();
-    return block.id;
+    return card.id;
   }
 
-  moveBlock(id: string, x: number, y: number): void {
-    const block = this.blocks().find((candidate) => candidate.id === id);
-    if (!block || (block.x === x && block.y === y)) return;
-    this.blocks.update((blocks) =>
-      blocks.map((candidate) => (candidate.id === id ? { ...candidate, x, y } : candidate)),
+  moveCard(id: string, x: number, y: number): void {
+    const card = this.cards().find((candidate) => candidate.id === id);
+    if (!card || (card.x === x && card.y === y)) return;
+    this.cards.update((cards) =>
+      cards.map((candidate) => (candidate.id === id ? { ...candidate, x, y } : candidate)),
     );
     this.touch();
   }
 
-  removeBlock(id: string): void {
-    this.removeBlocks([id]);
-  }
-
   removeSelected(): void {
-    this.removeBlocks(this.selectedIds());
+    const removed = new Set(this.selectedIds());
+    if (removed.size === 0) return;
+    this.cards.update((cards) => cards.filter((card) => !removed.has(card.id)));
+    this.connections.update((connections) =>
+      connections.filter(
+        (connection) => !removed.has(connection.fromId) && !removed.has(connection.toId),
+      ),
+    );
+    this.selectedIds.set([]);
+    this.touch();
   }
 
-  renameBlock(id: string, label: string): void {
+  renameCard(id: string, label: string): void {
     const name = label.trim();
-    this.blocks.update((blocks) =>
-      blocks.map((block) => {
-        if (block.id !== id) return block;
-        const { label: _previous, ...rest } = block;
-        const config =
-          block.config.kind === 'group' && name ? { ...block.config, name } : block.config;
-        return name ? { ...rest, label: name, config } : { ...rest, config };
+    this.cards.update((cards) =>
+      cards.map((card) => {
+        if (card.id !== id) return card;
+        const { label: _previous, ...rest } = card;
+        return name ? { ...rest, label: name } : rest;
       }),
     );
     this.touch();
   }
 
-  updateConfig(id: string, config: BlockConfig): void {
-    this.blocks.update((blocks) =>
-      blocks.map((block) => (block.id === id ? { ...block, config } : block)),
+  setField(id: string, field: string, value: unknown): void {
+    this.cards.update((cards) =>
+      cards.map((card) => {
+        if (card.id !== id) return card;
+        const config: Record<string, unknown> = { ...card.config };
+        if (value === null || value === undefined) delete config[field];
+        else config[field] = value;
+        return { ...card, config: { ...config, kind: card.config.kind } };
+      }),
     );
     this.touch();
   }
@@ -129,15 +149,18 @@ export class WorkflowDocumentStore {
     );
   }
 
-  connect(fromId: string, toId: string, suggestedId?: string): void {
+  connect(fromId: string, fromPort: string, toId: string, suggestedId?: string): void {
     if (fromId === toId) return;
     const exists = this.connections().some(
-      (connection) => connection.fromId === fromId && connection.toId === toId,
+      (connection) =>
+        connection.fromId === fromId &&
+        connection.toId === toId &&
+        connection.fromPort === fromPort,
     );
     if (exists) return;
     this.connections.update((connections) => [
       ...connections,
-      { id: suggestedId ?? this.newId(), fromId, toId },
+      { id: suggestedId ?? this.newId(), fromId, toId, fromPort },
     ]);
     this.touch();
   }
@@ -150,34 +173,34 @@ export class WorkflowDocumentStore {
     this.touch();
   }
 
-  groupSelected(name: string): string | null {
-    const grouped = groupBlocks(this.graph(), this.selectedIds(), name, this.newId);
-    if (!grouped) return null;
-    this.applyGraph(grouped);
-    this.selectedIds.set([grouped.groupId]);
-    return grouped.groupId;
+  wrapSelected(container: CardConfig): string | null {
+    const wrapped = wrapCards(this.graph(), this.selectedIds(), container, this.newId);
+    if (!wrapped) return null;
+    this.applyGraph(wrapped);
+    this.selectedIds.set([wrapped.containerId]);
+    return wrapped.containerId;
   }
 
-  ungroup(id: string): void {
-    const before = new Set(this.blocks().map((block) => block.id));
-    const expanded = ungroupBlock(this.graph(), id, this.newId);
-    if (!expanded) return;
-    this.applyGraph(expanded);
+  unwrap(id: string, firstPort: FirstPort): void {
+    const before = new Set(this.cards().map((card) => card.id));
+    const unwrapped = unwrapCard(this.graph(), id, this.newId, firstPort);
+    if (!unwrapped) return;
+    this.applyGraph(unwrapped);
     this.selectedIds.set(
-      expanded.blocks.filter((block) => !before.has(block.id)).map((block) => block.id),
+      unwrapped.cards.filter((card) => !before.has(card.id)).map((card) => card.id),
     );
   }
 
   autoLayout(): void {
-    const blocks = this.blocks();
+    const cards = this.cards();
     const connections = this.connections();
     const outgoingOf = (id: string) =>
       connections.filter((connection) => connection.fromId === id).map((c) => c.toId);
 
     const depth = new Map<string, number>();
-    const queue = blocks
-      .filter((block) => !connections.some((connection) => connection.toId === block.id))
-      .map((block) => ({ id: block.id, level: 0 }));
+    const queue = cards
+      .filter((card) => !connections.some((connection) => connection.toId === card.id))
+      .map((card) => ({ id: card.id, level: 0 }));
     const visited = new Set<string>();
 
     while (queue.length > 0) {
@@ -189,12 +212,12 @@ export class WorkflowDocumentStore {
     }
 
     const rows = new Map<number, number>();
-    this.blocks.set(
-      blocks.map((block) => {
-        const level = depth.get(block.id) ?? 0;
+    this.cards.set(
+      cards.map((card) => {
+        const level = depth.get(card.id) ?? 0;
         const row = rows.get(level) ?? 0;
         rows.set(level, row + 1);
-        return { ...block, x: 40 + level * COLUMN_GAP, y: 40 + row * ROW_GAP };
+        return { ...card, x: 40 + level * COLUMN_GAP, y: 40 + row * ROW_GAP };
       }),
     );
     this.touch();
@@ -204,40 +227,58 @@ export class WorkflowDocumentStore {
     if (this.running()) return;
     this.running.set(true);
     this.results.set({});
-    const graph = this.graph();
+    this.runError.set(null);
     try {
-      await executeGraph(graph, rootSeeds(graph), this.hooks());
+      const run =
+        this.persisted() && !this.dirty()
+          ? await this.launcher.runSaved(this.id)
+          : await this.launcher.runDraft(this.toRunDraft());
+      this.runId.set(run.id);
+      this.runStatus.set(run.status);
+      for await (const detail of this.launcher.follow(run.id)) {
+        this.results.set(cardResults(detail.steps));
+        this.runStatus.set(detail.status);
+        if (detail.status === 'FAILED') this.runError.set(detail.error ?? 'The run failed');
+      }
+    } catch (error) {
+      this.runError.set((error as Error).message);
     } finally {
       this.running.set(false);
     }
   }
 
-  async runOne(id: string): Promise<void> {
-    const graph = this.graph();
-    const block = graph.blocks.find((candidate) => candidate.id === id);
-    if (!block) return;
-    const outputs = this.outputs();
-    const input = upstreamOutput(graph, id, outputs);
-    await executeGraph({ blocks: [block], connections: [] }, new Map([[id, input]]), {
-      ...this.hooks(),
-      execute: (target, blockInput) => this.executor.execute(target.config, blockInput, outputs),
-    });
+  async cancelRun(): Promise<void> {
+    const id = this.runId();
+    if (!id || !this.running()) return;
+    try {
+      await this.launcher.cancel(id);
+    } catch (error) {
+      this.runError.set((error as Error).message);
+    }
   }
 
-  toDocument(): WorkflowDocument {
+  toDraft(): WorkflowDraft {
     return {
       id: this.id,
       name: this.name(),
-      blocks: this.blocks(),
+      description: this.description(),
+      cards: this.cards(),
       connections: this.connections(),
     };
   }
 
-  snapshot(): DocumentDraft {
-    return { ...this.toDocument(), dirty: this.dirty(), persisted: this.persisted() };
+  toRunDraft(): RunDraft {
+    return { name: this.name(), cards: this.cards(), connections: this.connections() };
   }
 
-  markSaved(): void {
+  snapshot(): DocumentDraft {
+    return { ...this.toDraft(), dirty: this.dirty(), persisted: this.persisted() };
+  }
+
+  applySaved(workflow: Workflow): void {
+    this.state.set(workflow.state);
+    this.problems.set(workflow.problems);
+    this.schedule.set(workflow.schedule);
     this.dirty.set(false);
     this.persisted.set(true);
     this.saveError.set(null);
@@ -245,53 +286,19 @@ export class WorkflowDocumentStore {
 
   markUnpersisted(): void {
     this.persisted.set(false);
+    this.state.set(null);
+    this.schedule.set(null);
     this.dirty.set(true);
   }
 
-  private hooks() {
-    return {
-      execute: (block: WorkflowBlock, input: unknown, outputs: ReadonlyMap<string, unknown>) =>
-        this.executor.execute(block.config, input, outputs),
-      onStart: (id: string) => this.setResult(id, { status: 'running' }),
-      onSuccess: (id: string, output: unknown) => this.setResult(id, { status: 'success', output }),
-      onError: (id: string, error: Error) =>
-        this.setResult(id, { status: 'error', error: error.message }),
-    };
-  }
-
-  private outputs(): Map<string, unknown> {
-    return new Map(
-      Object.entries(this.results())
-        .filter(([, result]) => result.status === 'success')
-        .map(([id, result]) => [id, result.output]),
-    );
-  }
-
-  private removeBlocks(ids: readonly string[]): void {
-    if (ids.length === 0) return;
-    const removed = new Set(ids);
-    this.blocks.update((blocks) => blocks.filter((block) => !removed.has(block.id)));
-    this.connections.update((connections) =>
-      connections.filter(
-        (connection) => !removed.has(connection.fromId) && !removed.has(connection.toId),
-      ),
-    );
-    this.selectedIds.update((selected) => selected.filter((id) => !removed.has(id)));
-    this.touch();
-  }
-
   private graph(): WorkflowGraph {
-    return { blocks: this.blocks(), connections: this.connections() };
+    return { cards: this.cards(), connections: this.connections() };
   }
 
   private applyGraph(graph: WorkflowGraph): void {
-    this.blocks.set(graph.blocks);
+    this.cards.set(graph.cards);
     this.connections.set(graph.connections);
     this.touch();
-  }
-
-  private setResult(id: string, result: BlockResult): void {
-    this.results.update((current) => ({ ...current, [id]: result }));
   }
 
   private touch(): void {

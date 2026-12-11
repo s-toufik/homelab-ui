@@ -1,0 +1,51 @@
+@if (runs().length === 0) {
+  <p class="hl-empty">{{ empty() }}</p>
+} @else {
+  <div class="hl-table-wrap">
+    <table class="hl-table">
+      <thead>
+        <tr>
+          <th>Workflow</th>
+          @if (showOwner()) {
+            <th>Owner</th>
+          }
+          <th>Status</th>
+          <th>Trigger</th>
+          <th>Requested</th>
+          <th>Finished</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (run of runs(); track run.id) {
+          <tr
+            class="hl-clickable"
+            [class.run-table__row--selected]="run.id === selectedId()"
+            (click)="opened.emit(run)"
+          >
+            <td>
+              {{ run.name }}
+              <span class="hl-muted">{{
+                run.workflowVersion === null ? 'draft' : 'v' + run.workflowVersion
+              }}</span>
+            </td>
+            @if (showOwner()) {
+              <td>{{ run.owner }}</td>
+            }
+            <td><app-status-badge [status]="run.status" /></td>
+            <td>{{ run.trigger === 'schedule' ? 'Schedule' : 'Manual' }}</td>
+            <td>{{ run.requestedAt | moment }}</td>
+            <td>{{ run.finishedAt | moment }}</td>
+            <td class="hl-num">
+              @if (!settled(run)) {
+                <button type="button" class="hl-btn hl-btn--ghost" (click)="cancel($event, run)">
+                  Cancel
+                </button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

@@ -1,0 +1,72 @@
+@switch (catalog.state()) {
+  @case ('loading') {
+    <p class="card-palette__hint">Loading cards…</p>
+  }
+  @case ('error') {
+    <p class="card-palette__hint card-palette__hint--error">{{ catalog.error() }}</p>
+    <button type="button" class="card-palette__retry" (click)="catalog.load()">Retry</button>
+  }
+  @default {
+    @for (category of categories(); track category.name) {
+      <h2 class="card-palette__label">{{ category.name }}</h2>
+      @for (spec of category.cards; track spec.kind) {
+        <button
+          type="button"
+          class="card-palette__item"
+          [title]="spec.description"
+          (click)="workspace.addCard(spec.kind)"
+        >
+          <span
+            class="card-palette__icon"
+            [style.background]="look(spec).color + '22'"
+            [style.color]="look(spec).color"
+          >
+            <app-feature-icon [paths]="look(spec).icon" [size]="14" />
+          </span>
+          {{ spec.label }}
+        </button>
+      }
+    }
+  }
+}
+
+<h2 class="card-palette__label card-palette__label--favorites">Favorites</h2>
+@switch (favorites.state()) {
+  @case ('loading') {
+    <p class="card-palette__hint">Loading…</p>
+  }
+  @case ('error') {
+    <p class="card-palette__hint card-palette__hint--error">{{ favorites.error() }}</p>
+    <button type="button" class="card-palette__retry" (click)="favorites.load()">Retry</button>
+  }
+  @default {
+    @for (favorite of favorites.favorites(); track favorite.id) {
+      <div class="card-palette__favorite">
+        <button
+          type="button"
+          class="card-palette__item"
+          (click)="workspace.addCardWithConfig(favorite.config, favorite.name)"
+        >
+          <span
+            class="card-palette__icon"
+            [style.background]="favoriteLook(favorite).color + '22'"
+            [style.color]="favoriteLook(favorite).color"
+          >
+            <app-feature-icon [paths]="favoriteLook(favorite).icon" [size]="14" />
+          </span>
+          {{ favorite.name }}
+        </button>
+        <button
+          type="button"
+          class="card-palette__remove"
+          aria-label="Remove favorite"
+          (click)="favorites.remove(favorite.id)"
+        >
+          ×
+        </button>
+      </div>
+    } @empty {
+      <p class="card-palette__hint">Configure a card and press "Save as favorite".</p>
+    }
+  }
+}

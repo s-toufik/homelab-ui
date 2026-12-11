@@ -1,11 +1,9 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { GatewaySession } from '@shared/infrastructure/gateway-session';
-import type { BlockFavorite } from '../../domain/block-favorite';
-import { isBlockKind } from '../../domain/block-kind';
 import { isLayoutNode, type LayoutNode } from '../../domain/pane-layout';
-import { UNTITLED_WORKFLOW, sanitizeGraph, type WorkflowDocument } from '../../domain/workflow';
+import { UNTITLED_WORKFLOW, sanitizeGraph, type WorkflowDraft } from '../../domain/workflow';
 
-export interface DocumentDraft extends WorkflowDocument {
+export interface DocumentDraft extends WorkflowDraft {
   readonly dirty: boolean;
   readonly persisted: boolean;
 }
@@ -16,9 +14,7 @@ export interface WorkspaceSession {
   readonly documents: readonly DocumentDraft[];
 }
 
-const SESSION_KEY = 'homelab-ui.tasker.workspace';
-const LEGACY_WORKFLOW_KEY = 'homelab-ui.tasker.workflow';
-const LEGACY_FAVORITES_KEY = 'homelab-ui.tasker.favorites';
+const SESSION_KEY = 'homelab-ui.tasker.canvases';
 
 export const TASKER_LOCAL_STORAGE = new InjectionToken<Storage | null>('TASKER_LOCAL_STORAGE', {
   factory: () => {
@@ -48,6 +44,7 @@ export class WorkspaceSessionStorage {
       .map((draft) => ({
         id: draft.id,
         name: typeof draft.name === 'string' ? draft.name : UNTITLED_WORKFLOW,
+        description: typeof draft.description === 'string' ? draft.description : '',
         ...sanitizeGraph(draft),
         dirty: draft.dirty === true,
         persisted: draft.persisted === true,
@@ -62,45 +59,6 @@ export class WorkspaceSessionStorage {
   write(session: WorkspaceSession): void {
     try {
       this.storage?.setItem(this.key, JSON.stringify(session));
-    } catch {
-      return;
-    }
-  }
-}
-
-@Injectable({ providedIn: 'root' })
-export class LegacyTaskerStorage {
-  private readonly storage = inject(TASKER_LOCAL_STORAGE);
-
-  takeWorkflow(): Omit<WorkflowDocument, 'id'> | null {
-    const saved = readJson(this.storage, LEGACY_WORKFLOW_KEY) as {
-      name?: unknown;
-      blocks?: unknown;
-      connections?: unknown;
-    } | null;
-    this.remove(LEGACY_WORKFLOW_KEY);
-    if (!saved) return null;
-    const graph = sanitizeGraph(saved);
-    if (graph.blocks.length === 0) return null;
-    return { name: typeof saved.name === 'string' ? saved.name : UNTITLED_WORKFLOW, ...graph };
-  }
-
-  peekFavorites(): BlockFavorite[] {
-    const saved = readJson(this.storage, LEGACY_FAVORITES_KEY);
-    if (!Array.isArray(saved)) return [];
-    return saved.filter(
-      (favorite: BlockFavorite) =>
-        typeof favorite?.id === 'string' && isBlockKind(favorite?.config?.kind),
-    );
-  }
-
-  clearFavorites(): void {
-    this.remove(LEGACY_FAVORITES_KEY);
-  }
-
-  private remove(key: string): void {
-    try {
-      this.storage?.removeItem(key);
     } catch {
       return;
     }

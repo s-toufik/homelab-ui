@@ -12,7 +12,7 @@
   @case ('error') {
     <div class="workflow-list__error" role="alert">
       <p>{{ workspace.listError() }}</p>
-      <p class="workflow-list__hint">Check the Tasker database address in Settings → Connectors.</p>
+      <p class="workflow-list__hint">Check that tasker-service is up on the Status page.</p>
       <button type="button" class="workflow-list__retry" (click)="workspace.refreshList()">
         Retry
       </button>
@@ -28,7 +28,7 @@
       </div>
     }
     <div class="workflow-list__items">
-      @for (workflow of workspace.workflows(); track workflow.id) {
+      @for (workflow of workspace.editable(); track workflow.id) {
         <div
           class="workflow-list__item"
           draggable="true"
@@ -42,7 +42,12 @@
             (click)="workspace.openWorkflow(workflow.id)"
           >
             <span class="workflow-list__name">{{ workflow.name }}</span>
-            <span class="workflow-list__meta">{{ updated(workflow) }}</span>
+            <span class="workflow-list__meta">
+              @if (workflow.state !== 'ACTIVE') {
+                <app-status-badge [status]="workflow.state" />
+              }
+              {{ workflow.updatedAt | moment }}
+            </span>
           </button>
           <button
             type="button"

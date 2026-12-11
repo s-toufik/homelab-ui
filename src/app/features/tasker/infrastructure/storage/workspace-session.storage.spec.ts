@@ -28,7 +28,15 @@ const draft = {
   layout: createGroup('pane', ['doc']),
   activeGroupId: 'pane',
   documents: [
-    { id: 'doc', name: 'Mine', blocks: [], connections: [], dirty: true, persisted: false },
+    {
+      id: 'doc',
+      name: 'Mine',
+      description: '',
+      cards: [],
+      connections: [],
+      dirty: true,
+      persisted: false,
+    },
   ],
 };
 
@@ -41,7 +49,7 @@ describe('WorkspaceSessionStorage', () => {
     session.user.set({ username: 'bob', email: null });
 
     expect(workspace.read()).toBeNull();
-    expect(local.getItem('homelab-ui.tasker.workspace.alice')).not.toBeNull();
+    expect(local.getItem('homelab-ui.tasker.canvases.alice')).not.toBeNull();
 
     session.user.set({ username: 'alice', email: null });
     expect(workspace.read()?.documents[0].name).toBe('Mine');
