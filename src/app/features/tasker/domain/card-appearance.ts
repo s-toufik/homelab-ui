@@ -31,12 +31,6 @@ const ICONS: Readonly<Record<string, FeatureIcon>> = {
   transform: ['M8 6 3 12l5 6', 'M16 6l5 6-5 6'],
   condition: ['M12 3 21 12 12 21 3 12Z', 'M12 8v5', 'M12 16h.01'],
   delay: ['M6 3h12', 'M6 21h12', 'M7 3c0 6 10 6 10 9s-10 3-10 9', 'M17 3c0 6-10 6-10 9s10 3 10 9'],
-  agent: [
-    'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z',
-    'M8 12h.01',
-    'M12 12h.01',
-    'M16 12h.01',
-  ],
   notification: ['M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9', 'M10.3 21a1.94 1.94 0 0 0 3.4 0'],
   for_each: [
     'M17 2l4 4-4 4',
