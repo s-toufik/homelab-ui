@@ -106,6 +106,11 @@ const CSS = `
   background: var(--danger);
 }
 
+.tasker-rete-node__status--skipped {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--text-muted);
+}
+
 @keyframes tasker-rete-pulse {
   50% {
     opacity: 0.35;
@@ -134,6 +139,19 @@ const CSS = `
 
 .tasker-rete-node__port--output {
   right: -6px;
+}
+
+.tasker-rete-node__port-label {
+  position: absolute;
+  left: calc(100% + 10px);
+  transform: translateY(-115%);
+  font-size: 10px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.tasker-rete-node__status--cancelled {
+  background: var(--text-muted);
 }
 
 .tasker-rete-connection {

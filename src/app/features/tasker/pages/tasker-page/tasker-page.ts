@@ -2,9 +2,10 @@ import { RouterLink } from '@angular/router';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { WorkspaceStore } from '../../application/workspace.store';
-import { BlockInspector } from '../../components/block-inspector/block-inspector';
-import { BlockPalette } from '../../components/block-palette/block-palette';
+import { CardInspector } from '../../components/card-inspector/card-inspector';
+import { CardPalette } from '../../components/card-palette/card-palette';
 import { PaneLayout } from '../../components/pane-layout/pane-layout';
+import { TaskerNav } from '../../components/tasker-nav/tasker-nav';
 import { WorkflowList } from '../../components/workflow-list/workflow-list';
 
 const WIDTH_STORAGE_KEY = 'tasker.inspector-width';
@@ -22,7 +23,15 @@ function readStoredWidth(): number {
 
 @Component({
   selector: 'app-tasker-page',
-  imports: [FormsModule, RouterLink, BlockPalette, PaneLayout, BlockInspector, WorkflowList],
+  imports: [
+    FormsModule,
+    RouterLink,
+    CardPalette,
+    PaneLayout,
+    CardInspector,
+    TaskerNav,
+    WorkflowList,
+  ],
   templateUrl: './tasker-page.html',
   styleUrl: './tasker-page.scss',
   host: { '(document:keydown)': 'onKeydown($event)' },

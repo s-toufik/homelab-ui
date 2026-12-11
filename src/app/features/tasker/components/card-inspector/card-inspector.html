@@ -1,0 +1,206 @@
+@if (!document()) {
+  <p class="card-inspector__hint">Open or create a canvas to start building.</p>
+} @else if (selectionCount() > 1) {
+  <div class="card-inspector__header">
+    <div>
+      <div class="card-inspector__label">Selection</div>
+      <div class="card-inspector__title">{{ selectionCount() }} cards selected</div>
+    </div>
+    <button
+      type="button"
+      class="card-inspector__close"
+      aria-label="Clear selection"
+      (click)="document()?.select(null)"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+      >
+        <path d="M6 6l12 12M18 6L6 18" stroke-linecap="round" />
+      </svg>
+    </button>
+  </div>
+  <p class="card-inspector__hint">
+    Wrap them into one card. Connections coming in and out of the selection are rewired to it.
+  </p>
+  <label class="card-inspector__field">
+    <span>Wrap into</span>
+    <select [ngModel]="containerKind()" (ngModelChange)="containerKind.set($event)">
+      @for (container of containers(); track container.kind) {
+        <option [value]="container.kind">{{ container.label }}</option>
+      }
+    </select>
+  </label>
+  <label class="card-inspector__field">
+    <span>Name</span>
+    <input type="text" [ngModel]="containerName()" (ngModelChange)="containerName.set($event)" />
+  </label>
+  <div class="card-inspector__actions">
+    <button type="button" class="card-inspector__primary" (click)="wrap()">
+      Wrap the selection
+    </button>
+    <button type="button" class="card-inspector__remove" (click)="document()?.removeSelected()">
+      Remove {{ selectionCount() }} cards
+    </button>
+  </div>
+} @else if (card(); as card) {
+  <div class="card-inspector__header">
+    <div>
+      <div class="card-inspector__label">{{ spec()?.label ?? card.config.kind }}</div>
+      <div class="card-inspector__title">{{ title() }}</div>
+    </div>
+    <button
+      type="button"
+      class="card-inspector__close"
+      aria-label="Deselect card"
+      (click)="document()?.select(null)"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+      >
+        <path d="M6 6l12 12M18 6L6 18" stroke-linecap="round" />
+      </svg>
+    </button>
+  </div>
+
+  @if (spec()?.description; as description) {
+    <p class="card-inspector__hint">{{ description }}</p>
+  }
+  <p class="card-inspector__hint">
+    Later cards read its output as <code>{{ '{{ ' + card.id + '.path }}' }}</code>.
+  </p>
+
+  <label class="card-inspector__field">
+    <span>Name</span>
+    <input
+      type="text"
+      [placeholder]="spec()?.label ?? ''"
+      [ngModel]="spec()?.container ? card.config['name'] : (card.label ?? '')"
+      (ngModelChange)="rename($event)"
+    />
+  </label>
+
+  @if (spec()?.container) {
+    <button type="button" class="card-inspector__add" (click)="workspace.unwrap(card.id)">
+      Unwrap to edit the inner cards
+    </button>
+  } @else {
+    @for (field of fields(); track field.name) {
+      <app-card-field
+        [field]="field"
+        [value]="card.config[field.name]"
+        (changed)="setField(field, $event)"
+      />
+    }
+  }
+
+  @if (document()?.results()?.[card.id]; as result) {
+    <div class="card-inspector__result" [class]="'card-inspector__result--' + result.status">
+      <div class="card-inspector__label">Last run</div>
+      @switch (result.status) {
+        @case ('error') {
+          <pre>{{ result.error }}</pre>
+        }
+        @case ('skipped') {
+          <pre>Skipped: its branch was not taken or a card before it failed.</pre>
+        }
+        @case ('cancelled') {
+          <pre>Cancelled.</pre>
+        }
+        @default {
+          <pre>{{ result.output | output }}</pre>
+        }
+      }
+    </div>
+  }
+
+  @if (spec()?.creatable) {
+    @if (savingName() !== null) {
+      <div class="card-inspector__row card-inspector__row--favorite">
+        <input
+          type="text"
+          placeholder="Favorite name"
+          [ngModel]="savingName()"
+          (ngModelChange)="savingName.set($event)"
+        />
+        <button type="button" aria-label="Confirm favorite name" (click)="confirmSaveFavorite()">
+          ✓
+        </button>
+        <button type="button" aria-label="Cancel" (click)="cancelSaveFavorite()">×</button>
+      </div>
+    } @else {
+      <button type="button" class="card-inspector__favorite" (click)="startSaveFavorite()">
+        Save as favorite
+      </button>
+    }
+  }
+  @if (favorites.error(); as error) {
+    <p class="card-inspector__error" role="alert">{{ error }}</p>
+  }
+
+  <div class="card-inspector__actions">
+    <button type="button" class="card-inspector__remove" (click)="document()?.removeSelected()">
+      Remove card
+    </button>
+  </div>
+} @else if (document(); as workflow) {
+  <div class="card-inspector__header">
+    <div>
+      <div class="card-inspector__label">Workflow</div>
+      <div class="card-inspector__title">{{ workflow.name() }}</div>
+    </div>
+    @if (workflow.state(); as state) {
+      <app-status-badge [status]="state" />
+    }
+  </div>
+
+  <label class="card-inspector__field">
+    <span>Description</span>
+    <textarea
+      rows="3"
+      [ngModel]="workflow.description()"
+      (ngModelChange)="workflow.describe($event)"
+    ></textarea>
+  </label>
+
+  @if (workflow.schedule(); as schedule) {
+    <dl class="card-inspector__facts">
+      <dt>Schedule</dt>
+      <dd>
+        <code>{{ schedule.cron }}</code> {{ schedule.timezone }}
+      </dd>
+      <dt>Next run</dt>
+      <dd>{{ schedule.nextRunAt | moment }}</dd>
+      <dt>Last run</dt>
+      <dd>{{ schedule.lastRunAt | moment }}</dd>
+    </dl>
+  } @else if (workflow.persisted()) {
+    <p class="card-inspector__hint">
+      Runs when you press Run: set a Trigger card to a schedule to run it on its own.
+    </p>
+  }
+
+  @if (workflow.problems().length > 0) {
+    <div class="card-inspector__problems" role="alert">
+      <div class="card-inspector__label">Before it can run</div>
+      <ul>
+        @for (problem of workflow.problems(); track problem) {
+          <li>{{ problem }}</li>
+        }
+      </ul>
+    </div>
+  }
+
+  <p class="card-inspector__hint">
+    Select a card to configure it. Shift-click several cards to wrap them into a group or a loop.
+  </p>
+}

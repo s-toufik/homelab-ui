@@ -1,0 +1,21 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+}
+
+.admin-page__section {
+  display: grid;
+  gap: 0.75rem;
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.admin-page__row--selected {
+  background: var(--surface-hover);
+}

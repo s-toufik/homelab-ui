@@ -66,6 +66,24 @@ export const routes: Routes = [
       import('./features/tasker/pages/tasker-page/tasker-page').then((m) => m.TaskerPage),
   },
   {
+    path: 'tasker/workflows',
+    canMatch: [requireAccess('app:tasker')],
+    loadComponent: () =>
+      import('./features/tasker/pages/workflows-page/workflows-page').then((m) => m.WorkflowsPage),
+  },
+  {
+    path: 'tasker/events',
+    canMatch: [requireAccess('app:tasker')],
+    loadComponent: () =>
+      import('./features/tasker/pages/events-page/events-page').then((m) => m.EventsPage),
+  },
+  {
+    path: 'tasker/admin',
+    canMatch: [requireAccess('app:tasker'), requireAdmin],
+    loadComponent: () =>
+      import('./features/tasker/pages/admin-page/admin-page').then((m) => m.TaskerAdminPage),
+  },
+  {
     path: 'kitchen',
     canMatch: [requireAccess('app:kitchen')],
     loadComponent: () =>

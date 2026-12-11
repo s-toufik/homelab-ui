@@ -1,24 +1,23 @@
 import * as Rete from 'rete';
 import { AreaPlugin, type RenderSignal } from 'rete-area-plugin';
 import { ConnectionPlugin, Presets as ConnectionPresets } from 'rete-connection-plugin';
-import { blockKindMeta } from '../../domain/block-kind';
+import { cardAppearance } from '../../domain/card-appearance';
+import { CardCatalog } from '../../domain/card-catalog';
 import type {
   CanvasEngine,
   CanvasEngineCallbacks,
   CanvasEngineState,
 } from '../../domain/canvas-engine';
 import {
-  blockTitle,
-  type BlockConfig,
-  type WorkflowBlock,
+  cardSubtitle,
+  cardTitle,
+  type WorkflowCard,
   type WorkflowConnection,
 } from '../../domain/workflow';
 import { injectCanvasEngineStyles } from './rete-canvas-engine.styles';
 
 const NODE_WIDTH = 220;
 const NODE_HEIGHT = 92;
-const INPUT_KEY = 'input';
-const OUTPUT_KEY = 'output';
 
 type Position = { x: number; y: number };
 type Node = Rete.ClassicPreset.Node;
@@ -37,14 +36,22 @@ interface RenderData {
   readonly end?: Position;
 }
 
-const socket = new Rete.ClassicPreset.Socket('block');
+const socket = new Rete.ClassicPreset.Socket('card');
+
+const EMPTY: CanvasEngineState = {
+  catalog: new CardCatalog([]),
+  cards: [],
+  connections: [],
+  selectedIds: [],
+  results: {},
+};
 
 export class ReteCanvasEngine implements CanvasEngine {
   private editor?: Rete.NodeEditor<Schemes>;
   private area?: AreaPlugin<Schemes, SocketRenderSignal>;
   private callbacks?: CanvasEngineCallbacks;
 
-  private state: CanvasEngineState = { blocks: [], connections: [], selectedIds: [], results: {} };
+  private state: CanvasEngineState = EMPTY;
   private pending: CanvasEngineState | null = null;
   private signatures = new Map<string, string>();
   private selectedIds = new Set<string>();
@@ -72,7 +79,12 @@ export class ReteCanvasEngine implements CanvasEngine {
     editor.addPipe((context) => {
       if (context.type === 'connectioncreated') {
         const created = context.data;
-        this.callbacks?.onConnect(created.source, created.target, created.id);
+        this.callbacks?.onConnect(
+          created.source,
+          String(created.sourceOutput),
+          created.target,
+          created.id,
+        );
       }
       if (context.type === 'connectionremoved') {
         this.callbacks?.onDisconnect(context.data.id);
@@ -104,10 +116,10 @@ export class ReteCanvasEngine implements CanvasEngine {
 
   async fitView(): Promise<void> {
     const area = this.area;
-    if (!area || this.state.blocks.length === 0) return;
+    if (!area || this.state.cards.length === 0) return;
 
-    const xs = this.state.blocks.flatMap((block) => [block.x, block.x + NODE_WIDTH]);
-    const ys = this.state.blocks.flatMap((block) => [block.y, block.y + NODE_HEIGHT]);
+    const xs = this.state.cards.flatMap((card) => [card.x, card.x + NODE_WIDTH]);
+    const ys = this.state.cards.flatMap((card) => [card.y, card.y + NODE_HEIGHT]);
     const left = Math.min(...xs);
     const right = Math.max(...xs);
     const top = Math.min(...ys);
@@ -139,14 +151,14 @@ export class ReteCanvasEngine implements CanvasEngine {
     const previous = this.state;
     this.state = state;
 
-    const blockIds = new Set(state.blocks.map((block) => block.id));
-    const previousIds = new Set(previous.blocks.map((block) => block.id));
+    const cardIds = new Set(state.cards.map((card) => card.id));
+    const previousIds = new Set(previous.cards.map((card) => card.id));
 
-    for (const block of previous.blocks) {
-      if (!blockIds.has(block.id)) await this.removeNode(block.id);
+    for (const card of previous.cards) {
+      if (!cardIds.has(card.id)) await this.removeNode(card.id);
     }
-    for (const block of state.blocks) {
-      if (!previousIds.has(block.id)) await this.addNode(block);
+    for (const card of state.cards) {
+      if (!previousIds.has(card.id)) await this.addNode(card);
     }
 
     const connectionIds = new Set(state.connections.map((item) => item.id));
@@ -161,20 +173,20 @@ export class ReteCanvasEngine implements CanvasEngine {
       if (!previousConnectionIds.has(item.id)) await this.addConnection(item);
     }
 
-    for (const block of state.blocks) {
-      const view = area.nodeViews.get(block.id);
-      if (view && (view.position.x !== block.x || view.position.y !== block.y)) {
-        await this.place(block);
+    for (const card of state.cards) {
+      const view = area.nodeViews.get(card.id);
+      if (view && (view.position.x !== card.x || view.position.y !== card.y)) {
+        await this.place(card);
       }
 
       const signature = JSON.stringify({
-        label: block.label,
-        config: block.config,
-        result: state.results[block.id],
+        label: card.label,
+        config: card.config,
+        result: state.results[card.id],
       });
-      if (this.signatures.get(block.id) !== signature) {
-        this.signatures.set(block.id, signature);
-        await area.update('node', block.id);
+      if (this.signatures.get(card.id) !== signature) {
+        this.signatures.set(card.id, signature);
+        await area.update('node', card.id);
       }
     }
 
@@ -193,30 +205,35 @@ export class ReteCanvasEngine implements CanvasEngine {
     }
   }
 
-  private async addNode(block: WorkflowBlock): Promise<void> {
+  private async addNode(card: WorkflowCard): Promise<void> {
     const editor = this.editor;
     const area = this.area;
     if (!editor || !area) return;
-    const meta = blockKindMeta(block.config.kind);
-    const node = new Rete.ClassicPreset.Node(meta.label);
-    node.id = block.id;
-    if (meta.hasInput) node.addInput(INPUT_KEY, new Rete.ClassicPreset.Input(socket, 'In'));
-    if (meta.hasOutput) node.addOutput(OUTPUT_KEY, new Rete.ClassicPreset.Output(socket, 'Out'));
-    this.placing.add(block.id);
+    const { catalog } = this.state;
+    const kind = card.config.kind;
+    const node = new Rete.ClassicPreset.Node(catalog.spec(kind)?.label ?? kind);
+    node.id = card.id;
+    for (const port of catalog.inputs(kind)) {
+      node.addInput(port, new Rete.ClassicPreset.Input(socket, port));
+    }
+    for (const port of catalog.outputs(kind)) {
+      node.addOutput(port, new Rete.ClassicPreset.Output(socket, port));
+    }
+    this.placing.add(card.id);
     try {
       await editor.addNode(node);
     } finally {
-      this.placing.delete(block.id);
+      this.placing.delete(card.id);
     }
-    await this.place(block);
+    await this.place(card);
   }
 
-  private async place(block: WorkflowBlock): Promise<void> {
-    this.placing.add(block.id);
+  private async place(card: WorkflowCard): Promise<void> {
+    this.placing.add(card.id);
     try {
-      await this.area?.translate(block.id, { x: block.x, y: block.y });
+      await this.area?.translate(card.id, { x: card.x, y: card.y });
     } finally {
-      this.placing.delete(block.id);
+      this.placing.delete(card.id);
     }
   }
 
@@ -236,8 +253,9 @@ export class ReteCanvasEngine implements CanvasEngine {
     if (!editor || editor.getConnection(item.id)) return;
     const source = editor.getNode(item.fromId);
     const target = editor.getNode(item.toId);
-    if (!source || !target) return;
-    const edge = new Rete.ClassicPreset.Connection(source, OUTPUT_KEY, target, INPUT_KEY);
+    const input = Object.keys(target?.inputs ?? {})[0];
+    if (!source || !target || !input || !(item.fromPort in source.outputs)) return;
+    const edge = new Rete.ClassicPreset.Connection(source, item.fromPort, target, input);
     edge.id = item.id;
     await editor.addConnection(edge);
   }
@@ -261,13 +279,15 @@ export class ReteCanvasEngine implements CanvasEngine {
   }
 
   private renderNode(element: HTMLElement, node: Node): void {
-    const block = this.state.blocks.find((candidate) => candidate.id === node.id);
-    if (!block) return;
-    const meta = blockKindMeta(block.config.kind);
-    const result = this.state.results[block.id];
+    const card = this.state.cards.find((candidate) => candidate.id === node.id);
+    if (!card) return;
+    const { catalog } = this.state;
+    const spec = catalog.spec(card.config.kind);
+    const look = cardAppearance(card.config.kind, spec);
+    const result = this.state.results[card.id];
     const classes = ['tasker-rete-node'];
-    if (this.state.selectedIds.includes(block.id)) classes.push('tasker-rete-node--selected');
-    if (block.config.kind === 'group') classes.push('tasker-rete-node--group');
+    if (this.state.selectedIds.includes(card.id)) classes.push('tasker-rete-node--selected');
+    if (spec?.container) classes.push('tasker-rete-node--group');
 
     element.className = classes.join(' ');
     element.style.width = `${NODE_WIDTH}px`;
@@ -279,18 +299,18 @@ export class ReteCanvasEngine implements CanvasEngine {
 
     const icon = document.createElement('span');
     icon.className = 'tasker-rete-node__icon';
-    icon.style.background = `${meta.color}22`;
-    icon.style.color = meta.color;
-    icon.innerHTML = iconMarkup(meta.icon);
+    icon.style.background = `${look.color}22`;
+    icon.style.color = look.color;
+    icon.innerHTML = iconMarkup(look.icon);
 
     const text = document.createElement('span');
     text.className = 'tasker-rete-node__text';
     const title = document.createElement('span');
     title.className = 'tasker-rete-node__title';
-    title.textContent = blockTitle(block);
+    title.textContent = cardTitle(card, spec);
     const subtitle = document.createElement('span');
     subtitle.className = 'tasker-rete-node__subtitle';
-    subtitle.textContent = subtitleFor(block.config);
+    subtitle.textContent = cardSubtitle(card, catalog);
     text.append(title, subtitle);
 
     const status = document.createElement('span');
@@ -298,28 +318,38 @@ export class ReteCanvasEngine implements CanvasEngine {
 
     body.append(icon, text, status);
     body.addEventListener('pointerdown', (event) => {
-      this.callbacks?.onSelect(block.id, event.shiftKey || event.metaKey || event.ctrlKey);
+      this.callbacks?.onSelect(card.id, event.shiftKey || event.metaKey || event.ctrlKey);
     });
     element.appendChild(body);
 
-    if (meta.hasInput) {
+    this.renderPorts(element, node.id, 'input', Object.keys(node.inputs));
+    this.renderPorts(element, node.id, 'output', Object.keys(node.outputs));
+  }
+
+  private renderPorts(
+    element: HTMLElement,
+    nodeId: string,
+    side: 'input' | 'output',
+    keys: readonly string[],
+  ): void {
+    keys.forEach((key, index) => {
       const port = document.createElement('div');
-      port.className = 'tasker-rete-node__port tasker-rete-node__port--input';
+      port.className = `tasker-rete-node__port tasker-rete-node__port--${side}`;
+      port.style.top = `${portOffset(index, keys.length)}px`;
+      port.title = key;
       element.appendChild(port);
+      if (side === 'output' && keys.length > 1) {
+        const label = document.createElement('span');
+        label.className = 'tasker-rete-node__port-label';
+        label.style.top = `${portOffset(index, keys.length)}px`;
+        label.textContent = key;
+        element.appendChild(label);
+      }
       this.area?.emit({
         type: 'render',
-        data: { type: 'socket', element: port, nodeId: node.id, side: 'input', key: INPUT_KEY },
+        data: { type: 'socket', element: port, nodeId, side, key },
       });
-    }
-    if (meta.hasOutput) {
-      const port = document.createElement('div');
-      port.className = 'tasker-rete-node__port tasker-rete-node__port--output';
-      element.appendChild(port);
-      this.area?.emit({
-        type: 'render',
-        data: { type: 'socket', element: port, nodeId: node.id, side: 'output', key: OUTPUT_KEY },
-      });
-    }
+    });
   }
 
   private renderConnection(
@@ -329,8 +359,9 @@ export class ReteCanvasEngine implements CanvasEngine {
     end?: Position,
   ): void {
     element.className = `tasker-rete-connection${connection.isPseudo ? ' tasker-rete-connection--preview' : ''}`;
-    const from = start ?? this.portPosition(connection.source, 'output');
-    const to = end ?? this.portPosition(connection.target, 'input');
+    const from =
+      start ?? this.portPosition(connection.source, 'output', String(connection.sourceOutput));
+    const to = end ?? this.portPosition(connection.target, 'input', String(connection.targetInput));
     const dx = Math.max(60, Math.abs(to.x - from.x) / 2);
     const d = `M ${from.x} ${from.y} C ${from.x + dx} ${from.y}, ${to.x - dx} ${to.y}, ${to.x} ${to.y}`;
 
@@ -352,30 +383,18 @@ export class ReteCanvasEngine implements CanvasEngine {
     element.appendChild(svg);
   }
 
-  private portPosition(nodeId: string, side: 'output' | 'input'): Position {
+  private portPosition(nodeId: string, side: 'output' | 'input', key: string): Position {
     const view = this.area?.nodeViews.get(nodeId);
     const position = view?.position ?? { x: 0, y: 0 };
-    return side === 'output'
-      ? { x: position.x + NODE_WIDTH, y: position.y + NODE_HEIGHT / 2 }
-      : { x: position.x, y: position.y + NODE_HEIGHT / 2 };
+    const node = this.editor?.getNode(nodeId);
+    const keys = Object.keys((side === 'output' ? node?.outputs : node?.inputs) ?? {});
+    const y = position.y + portOffset(Math.max(0, keys.indexOf(key)), Math.max(1, keys.length));
+    return side === 'output' ? { x: position.x + NODE_WIDTH, y } : { x: position.x, y };
   }
 }
 
-function subtitleFor(config: BlockConfig): string {
-  switch (config.kind) {
-    case 'trigger':
-      return 'Manual run';
-    case 'code':
-      return config.script.trim() || 'No script set';
-    case 'http':
-      return config.url.trim() ? `${config.method} ${config.url}` : 'No URL set';
-    case 'transform':
-      return config.mappings.length ? `${config.mappings.length} field(s)` : 'No fields mapped';
-    case 'output':
-      return 'Shows the final result';
-    case 'group':
-      return `${config.blocks.length} blocks inside`;
-  }
+function portOffset(index: number, count: number): number {
+  return (NODE_HEIGHT * (index + 1)) / (count + 1);
 }
 
 function iconMarkup(paths: readonly string[]): string {

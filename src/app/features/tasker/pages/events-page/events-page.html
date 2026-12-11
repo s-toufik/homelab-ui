@@ -1,0 +1,128 @@
+<div class="hl-page">
+  <app-page-header
+    title="Events"
+    eyebrow="Tasker"
+    summary="Your runs, card by card, and the notifications they sent."
+  >
+    <app-tasker-nav />
+  </app-page-header>
+
+  <section class="hl-card events-page__section">
+    <div class="hl-row events-page__head">
+      <h2>Runs</h2>
+      <div class="hl-row">
+        <select
+          class="hl-input"
+          aria-label="Run status"
+          [ngModel]="store.runStatus()"
+          (ngModelChange)="store.filterRuns($event)"
+        >
+          <option value="">Any status</option>
+          @for (status of runStatuses; track status) {
+            <option [value]="status">{{ status }}</option>
+          }
+        </select>
+        <button type="button" class="hl-btn" (click)="store.refresh()">Refresh</button>
+      </div>
+    </div>
+    @if (store.runs.error(); as error) {
+      <p class="hl-error" role="alert">{{ error }}</p>
+    }
+    @if (store.state() === 'loading') {
+      <p class="hl-empty">Loading…</p>
+    } @else {
+      <app-run-table
+        [runs]="store.runs.runs()"
+        [selectedId]="store.runs.selected()?.id ?? null"
+        (opened)="store.runs.open($event)"
+        (cancelled)="store.runs.cancel($event)"
+      />
+    }
+  </section>
+
+  @if (store.runs.selected(); as run) {
+    <app-run-detail [run]="run" (closed)="store.runs.close()" />
+  }
+
+  <section class="hl-card events-page__section">
+    <div class="hl-row events-page__head">
+      <h2>Notifications</h2>
+      <select
+        class="hl-input"
+        aria-label="Notification status"
+        [ngModel]="store.notificationStatus()"
+        (ngModelChange)="store.filterNotifications($event)"
+      >
+        <option value="">Any status</option>
+        @for (status of notificationStatuses; track status) {
+          <option [value]="status">{{ status }}</option>
+        }
+      </select>
+    </div>
+    @if (store.notificationError(); as error) {
+      <p class="hl-error" role="alert">{{ error }}</p>
+    }
+    @if (store.state() !== 'loading') {
+      @if (store.notifications().length === 0) {
+        <p class="hl-empty">No notification yet.</p>
+      } @else {
+        <div class="hl-table-wrap">
+          <table class="hl-table">
+            <thead>
+              <tr>
+                <th>Subject</th>
+                <th>Channel</th>
+                <th>To</th>
+                <th>Status</th>
+                <th class="hl-num">Tries</th>
+                <th>Requested</th>
+                <th>Sent</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (notification of store.notifications(); track notification.id) {
+                <tr>
+                  <td>
+                    {{ notification.subject }}
+                    @if (notification.lastError; as error) {
+                      <div class="hl-muted">{{ error }}</div>
+                    }
+                  </td>
+                  <td>{{ notification.channel }}</td>
+                  <td>{{ notification.target ?? 'default' }}</td>
+                  <td><app-status-badge [status]="notification.status" /></td>
+                  <td class="hl-num">{{ notification.attempts }}</td>
+                  <td>{{ notification.requestedAt | moment }}</td>
+                  <td>{{ notification.sentAt | moment }}</td>
+                  <td class="hl-num">
+                    <div class="hl-row">
+                      @if (notification.correlation[runId]; as run) {
+                        <button
+                          type="button"
+                          class="hl-btn hl-btn--ghost"
+                          (click)="store.runs.openById(run)"
+                        >
+                          Run
+                        </button>
+                      }
+                      @if (notification.status === 'FAILED') {
+                        <button
+                          type="button"
+                          class="hl-btn hl-btn--ghost"
+                          (click)="store.retry(notification)"
+                        >
+                          Retry
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </section>
+</div>

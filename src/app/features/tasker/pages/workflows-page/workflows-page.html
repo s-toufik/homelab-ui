@@ -1,0 +1,70 @@
+<div class="hl-page">
+  <app-page-header
+    title="Workflows"
+    eyebrow="Tasker"
+    summary="Your saved workflows: when they run next, and what their runs did."
+  >
+    <app-tasker-nav />
+  </app-page-header>
+
+  @if (store.error(); as error) {
+    <p class="hl-error" role="alert">{{ error }}</p>
+  }
+  @if (store.notice(); as notice) {
+    <p class="hl-badge hl-badge--ok" role="status">{{ notice }}</p>
+  }
+
+  <section class="hl-card workflows-page__section">
+    <div class="hl-row workflows-page__head">
+      <h2>Workflows</h2>
+      <select
+        class="hl-input"
+        aria-label="Workflow state"
+        [ngModel]="store.filter()"
+        (ngModelChange)="store.filterBy($event)"
+      >
+        <option value="">Any state</option>
+        @for (state of states; track state) {
+          <option [value]="state">{{ state }}</option>
+        }
+      </select>
+    </div>
+    <p class="hl-muted">
+      A workflow whose Trigger card is set to a schedule runs on its own while it is active. Pause
+      it to stop that; archive it to keep its history and never run it again.
+    </p>
+    @if (store.state() === 'loading') {
+      <p class="hl-empty">Loading…</p>
+    } @else {
+      <app-workflow-table
+        [workflows]="store.workflows()"
+        [selectedId]="store.selectedId()"
+        empty="No workflow yet. Build one in the Editor and press Save."
+        (opened)="store.select($event)"
+        (edit)="edit($event)"
+        (runNow)="store.runNow($event)"
+        (pause)="store.actions.pause($event)"
+        (resume)="store.actions.resume($event)"
+        (archive)="store.actions.archive($event)"
+        (remove)="store.remove($event)"
+      />
+    }
+  </section>
+
+  <section class="hl-card workflows-page__section">
+    <h2>Runs · {{ store.selected()?.name ?? 'every workflow' }}</h2>
+    @if (store.runs.error(); as error) {
+      <p class="hl-error" role="alert">{{ error }}</p>
+    }
+    <app-run-table
+      [runs]="store.runs.runs()"
+      [selectedId]="store.runs.selected()?.id ?? null"
+      (opened)="store.runs.open($event)"
+      (cancelled)="store.runs.cancel($event)"
+    />
+  </section>
+
+  @if (store.runs.selected(); as run) {
+    <app-run-detail [run]="run" (closed)="store.runs.close()" />
+  }
+</div>

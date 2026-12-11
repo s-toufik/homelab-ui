@@ -56,7 +56,8 @@ src/app/
 │   ├── people/                  -- /people, /people/new: accounts and page roles through /api/people (admins)
 │   ├── status/                  -- /status: every homelab-infra container, its state, links, connection
 │   ├── agent/                   -- /assistant: conversations (each with its agent), plans, commands, the drawer; /agents: the agents map (pages/agents-page: layout and links; components/agent-scene; domain/agent-activity: moods, delegations)
-│   ├── tasker/                  -- block canvas, split panes, groups; workflows and favorites via PostgREST
+│   ├── tasker/                  -- /tasker: card canvas from the card catalog, split panes, containers; /tasker/workflows, /tasker/events, /tasker/admin; everything via tasker-service
+│   ├── notifications/           -- notification-service's API, for the Events page (no page of its own)
 │   ├── grafana/                 -- /dashboards/:id: Grafana's dashboards as panel lists (domain/dashboards.ts)
 │   ├── prometheus/              -- /metrics: PromQL, targets, rules
 │   ├── loki/                    -- /logs: LogQL, labels, live
@@ -121,7 +122,7 @@ Every address is built from `shared/infrastructure/homelab-server.json` and the 
 
 In production the server address is the page's own host (`HOMELAB_SERVER_URL` follows `location`), unless a host is saved in Settings → Connectors; `homelab-server.json` is only used by `npm start`.
 
-`GatewaySession` reads the signed-in account and its groups from `/oauth2/userinfo` at start-up (each Keycloak realm role arrives as `role:<name>`), and sends the browser to the sign-in page if there is no session yet. It checks again every minute, when the tab comes back and whenever an API call answers 401. If the session has ended by then, the shell shows a "Your session has ended" dialog and only starts a new sign-in when you click it. Tasker keeps unsaved canvases per account (`homelab-ui.tasker.workspace.<account>`).
+`GatewaySession` reads the signed-in account and its groups from `/oauth2/userinfo` at start-up (each Keycloak realm role arrives as `role:<name>`), and sends the browser to the sign-in page if there is no session yet. It checks again every minute, when the tab comes back and whenever an API call answers 401. If the session has ended by then, the shell shows a "Your session has ended" dialog and only starts a new sign-in when you click it. Tasker keeps unsaved canvases per account (`homelab-ui.tasker.canvases.<account>`).
 
 What the UI calls must exist on the gateway (homelab-infra's `gateway/caddy/Caddyfile`):
 
@@ -132,7 +133,7 @@ What the UI calls must exist on the gateway (homelab-infra's `gateway/caddy/Cadd
 
 **Previewing a non-admin locally.** With `npm start` (direct mode) you are an admin. Save groups in the browser console to see the app as someone else, then reload: `localStorage.setItem('homelab-ui.preview-groups', JSON.stringify(['role:agent:kitchen', 'role:agent:travel']))`; remove the key to be admin again. People then uses preview data, since only the gateway reaches Keycloak.
 
-Tasker's HTTP blocks run in the browser: from the HTTPS page they can only call `https://` addresses.
+Tasker runs nothing in the browser and knows no card kind by heart: the palette and the inspector's fields come from `GET /v1/cards` (each field's type, default, choices and when it shows). **Run** runs the saved workflow when it has no unsaved change, otherwise the canvas as a draft, and polls the run until it settles; tasker-service runs the cards (Code cards are Python, run in its sandbox). A new card kind on the server shows up in the palette with no UI change; give it an icon in `card-appearance.ts` if the fallback square is not enough.
 
 To try the UI against a backend running on your own machine, set `homelab-server.json` to `http://localhost` and the feature's `port` to the one your backend listens on. Every other feature then points to `localhost` too, so their status shows offline unless they run locally. Don't commit these edits.
 
