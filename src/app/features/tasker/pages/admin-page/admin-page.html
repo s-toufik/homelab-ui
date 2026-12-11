@@ -1,0 +1,82 @@
+<div class="hl-page">
+  <app-page-header
+    title="Tasker admin"
+    eyebrow="Tasker"
+    summary="One owner at a time: their workflows and runs. You can pause, archive or delete a workflow and cancel a run; only its owner edits or runs it."
+  >
+    <app-tasker-nav />
+  </app-page-header>
+
+  @if (store.error(); as error) {
+    <p class="hl-error" role="alert">{{ error }}</p>
+  }
+
+  <section class="hl-card admin-page__section">
+    <h2>Owners</h2>
+    @if (store.state() === 'loading') {
+      <p class="hl-empty">Loading…</p>
+    } @else if (store.owners().length === 0) {
+      <p class="hl-empty">Nobody has used Tasker yet.</p>
+    } @else {
+      <div class="hl-table-wrap">
+        <table class="hl-table">
+          <thead>
+            <tr>
+              <th>Owner</th>
+              <th class="hl-num">Workflows</th>
+              <th class="hl-num">Runs</th>
+              <th class="hl-num">Running</th>
+              <th>Last run</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (owner of store.owners(); track owner.owner) {
+              <tr
+                class="hl-clickable"
+                [class.admin-page__row--selected]="owner.owner === store.owner()"
+                (click)="store.select(owner.owner)"
+              >
+                <td>{{ owner.owner }}</td>
+                <td class="hl-num">{{ owner.workflows }}</td>
+                <td class="hl-num">{{ owner.runs }}</td>
+                <td class="hl-num">{{ owner.activeRuns }}</td>
+                <td>{{ owner.lastRunAt | moment }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  @if (store.owner(); as owner) {
+    <section class="hl-card admin-page__section">
+      <h2>Workflows · {{ owner }}</h2>
+      <app-workflow-table
+        [workflows]="store.workflows()"
+        [revisable]="false"
+        (pause)="store.actions.pause($event)"
+        (resume)="store.actions.resume($event)"
+        (archive)="store.actions.archive($event)"
+        (remove)="store.actions.remove($event)"
+      />
+    </section>
+
+    <section class="hl-card admin-page__section">
+      <h2>Runs · {{ owner }}</h2>
+      @if (store.runs.error(); as error) {
+        <p class="hl-error" role="alert">{{ error }}</p>
+      }
+      <app-run-table
+        [runs]="store.runs.runs()"
+        [selectedId]="store.runs.selected()?.id ?? null"
+        (opened)="store.runs.open($event)"
+        (cancelled)="store.runs.cancel($event)"
+      />
+    </section>
+  }
+
+  @if (store.runs.selected(); as run) {
+    <app-run-detail [run]="run" (closed)="store.runs.close()" />
+  }
+</div>

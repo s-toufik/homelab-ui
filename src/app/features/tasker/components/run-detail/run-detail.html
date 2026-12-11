@@ -1,0 +1,38 @@
+<section class="hl-card run-detail" aria-label="Run detail">
+  <header class="run-detail__header">
+    <h2>{{ run().name }}</h2>
+    <app-status-badge [status]="run().status" />
+    <button type="button" class="hl-btn hl-btn--ghost" (click)="closed.emit()">Close</button>
+  </header>
+  <p class="hl-muted">
+    Requested {{ run().requestedAt | moment }} · started {{ run().startedAt | moment }} · finished
+    {{ run().finishedAt | moment }}
+  </p>
+  @if (run().error; as error) {
+    <p class="hl-error">{{ error }}</p>
+  }
+  @if (run().steps.length === 0) {
+    <p class="hl-empty">No card has started yet.</p>
+  } @else {
+    <ol class="run-detail__steps">
+      @for (step of run().steps; track step.cardPath) {
+        <li class="run-detail__step" [style.margin-left.rem]="depth(step) * 1.25">
+          <div class="run-detail__step-head">
+            <strong>{{ step.label || step.kind }}</strong>
+            <span class="hl-muted hl-mono">{{ step.cardPath }}</span>
+            <app-status-badge [status]="step.status" />
+          </div>
+          @if (step.error; as error) {
+            <p class="hl-error">{{ error }}</p>
+          } @else if (step.output !== null) {
+            <pre class="hl-pre">{{ step.output | output }}</pre>
+          }
+        </li>
+      }
+    </ol>
+  }
+  @if (run().output !== null) {
+    <h3>Result</h3>
+    <pre class="hl-pre">{{ run().output | output }}</pre>
+  }
+</section>

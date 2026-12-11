@@ -1,13 +1,12 @@
 import { Component, inject } from '@angular/core';
 import { WorkspaceStore } from '../../application/workspace.store';
-import type { WorkflowSummary } from '../../domain/workflow';
+import { MomentPipe } from '../moment/moment.pipe';
 import { WORKFLOW_DRAG_TYPE } from '../pane-group/pane-group';
-
-const DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+import { StatusBadge } from '../status-badge/status-badge';
 
 @Component({
   selector: 'app-workflow-list',
-  imports: [],
+  imports: [MomentPipe, StatusBadge],
   templateUrl: './workflow-list.html',
   styleUrl: './workflow-list.scss',
 })
@@ -16,11 +15,6 @@ export class WorkflowList {
 
   protected isOpen(id: string): boolean {
     return this.workspace.documents().has(id);
-  }
-
-  protected updated(workflow: WorkflowSummary): string {
-    const date = new Date(workflow.updatedAt);
-    return Number.isNaN(date.getTime()) ? '' : DATE_FORMAT.format(date);
   }
 
   protected onDragStart(event: DragEvent, id: string): void {

@@ -1,15 +1,22 @@
-import type { BlockResult, WorkflowBlock, WorkflowConnection } from './workflow';
+import type { CardCatalog } from './card-catalog';
+import type { CardResult, WorkflowCard, WorkflowConnection } from './workflow';
 
 export interface CanvasEngineState {
-  readonly blocks: readonly WorkflowBlock[];
+  readonly catalog: CardCatalog;
+  readonly cards: readonly WorkflowCard[];
   readonly connections: readonly WorkflowConnection[];
   readonly selectedIds: readonly string[];
-  readonly results: Readonly<Record<string, BlockResult>>;
+  readonly results: Readonly<Record<string, CardResult>>;
 }
 
 export interface CanvasEngineCallbacks {
   readonly onMove: (id: string, x: number, y: number) => void;
-  readonly onConnect: (fromId: string, toId: string, suggestedId?: string) => void;
+  readonly onConnect: (
+    fromId: string,
+    fromPort: string,
+    toId: string,
+    suggestedId?: string,
+  ) => void;
   readonly onDisconnect: (connectionId: string) => void;
   readonly onSelect: (id: string | null, additive: boolean) => void;
 }

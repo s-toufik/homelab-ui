@@ -18,10 +18,11 @@
         </span>
       }
     </div>
+    <app-tasker-nav />
   </div>
 
   <div class="tasker-page__body">
-    <app-block-palette />
+    <app-card-palette />
     <app-pane-layout class="tasker-page__panes" [node]="workspace.layout()" />
     <aside class="tasker-page__side" [style.flex-basis.px]="sideWidth()">
       <div
@@ -30,7 +31,7 @@
         (pointerdown)="startResize($event)"
       ></div>
       <app-workflow-list />
-      <app-block-inspector />
+      <app-card-inspector />
     </aside>
   </div>
 </div>

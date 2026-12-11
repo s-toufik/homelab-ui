@@ -1,0 +1,100 @@
+@if (workflows().length === 0) {
+  <p class="hl-empty">{{ empty() }}</p>
+} @else {
+  <div class="hl-table-wrap">
+    <table class="hl-table">
+      <thead>
+        <tr>
+          <th>Workflow</th>
+          @if (showOwner()) {
+            <th>Owner</th>
+          }
+          <th>State</th>
+          <th class="hl-num">Version</th>
+          <th>Next run</th>
+          <th>Last run</th>
+          <th>Updated</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (workflow of workflows(); track workflow.id) {
+          <tr
+            class="hl-clickable"
+            [class.workflow-table__row--selected]="workflow.id === selectedId()"
+            (click)="opened.emit(workflow)"
+          >
+            <td>
+              {{ workflow.name }}
+              @if (workflow.description) {
+                <div class="hl-muted">{{ workflow.description }}</div>
+              }
+            </td>
+            @if (showOwner()) {
+              <td>{{ workflow.owner }}</td>
+            }
+            <td><app-status-badge [status]="workflow.state" /></td>
+            <td class="hl-num">{{ workflow.version }}</td>
+            <td>{{ workflow.nextRunAt | moment }}</td>
+            <td>{{ workflow.lastRunAt | moment }}</td>
+            <td>{{ workflow.updatedAt | moment }}</td>
+            <td class="hl-num">
+              <div class="hl-row workflow-table__actions">
+                @if (revisable() && workflow.state !== 'ARCHIVED') {
+                  <button
+                    type="button"
+                    class="hl-btn hl-btn--ghost"
+                    (click)="act($event, edit, workflow)"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    class="hl-btn hl-btn--ghost"
+                    (click)="act($event, runNow, workflow)"
+                  >
+                    Run now
+                  </button>
+                }
+                @if (workflow.state === 'ACTIVE') {
+                  <button
+                    type="button"
+                    class="hl-btn hl-btn--ghost"
+                    (click)="act($event, pause, workflow)"
+                  >
+                    Pause
+                  </button>
+                }
+                @if (workflow.state === 'PAUSED') {
+                  <button
+                    type="button"
+                    class="hl-btn hl-btn--ghost"
+                    (click)="act($event, resume, workflow)"
+                  >
+                    Resume
+                  </button>
+                }
+                @if (workflow.state !== 'ARCHIVED') {
+                  <button
+                    type="button"
+                    class="hl-btn hl-btn--ghost"
+                    (click)="act($event, archive, workflow)"
+                  >
+                    Archive
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="hl-btn hl-btn--ghost"
+                  (click)="act($event, remove, workflow)"
+                >
+                  Delete
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

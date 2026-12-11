@@ -1,0 +1,106 @@
+@let spec = field();
+@switch (spec.type) {
+  @case ('boolean') {
+    <label class="card-field__check">
+      <input type="checkbox" [ngModel]="value() === true" (ngModelChange)="changed.emit($event)" />
+      {{ spec.label }}
+    </label>
+  }
+  @case ('pairs') {
+    <div class="card-field">
+      <span class="card-field__label">{{ spec.label }}</span>
+      @for (entry of pairs(); track trackPair($index, entry); let index = $index) {
+        <div class="card-field__pair">
+          <input
+            type="text"
+            [placeholder]="names()[0]"
+            [ngModel]="entry[names()[0]]"
+            (ngModelChange)="setPair(index, names()[0], $event)"
+          />
+          <input
+            type="text"
+            [placeholder]="names()[1]"
+            [ngModel]="entry[names()[1]]"
+            (ngModelChange)="setPair(index, names()[1], $event)"
+          />
+          <button
+            type="button"
+            [attr.aria-label]="'Remove ' + names()[0]"
+            (click)="removePair(index)"
+          >
+            ×
+          </button>
+        </div>
+      }
+      <button type="button" class="card-field__add" (click)="addPair()">+ Add</button>
+    </div>
+  }
+  @default {
+    <label class="card-field">
+      <span class="card-field__label">
+        {{ spec.label }}
+        @if (spec.required) {
+          <em>required</em>
+        }
+      </span>
+      @switch (spec.type) {
+        @case ('choice') {
+          <select [ngModel]="text()" (ngModelChange)="setChoice($event)">
+            @if (!spec.required) {
+              <option value="">default</option>
+            }
+            @for (choice of spec.choices; track choice) {
+              <option [value]="choice">{{ choice }}</option>
+            }
+          </select>
+        }
+        @case ('number') {
+          <input
+            type="number"
+            [attr.min]="spec.minimum"
+            [attr.max]="spec.maximum"
+            [ngModel]="text()"
+            (ngModelChange)="setNumber($event)"
+          />
+        }
+        @case ('long_template') {
+          <textarea rows="5" [ngModel]="text()" (ngModelChange)="setText($event)"></textarea>
+        }
+        @case ('code') {
+          <textarea
+            rows="9"
+            class="card-field__code"
+            spellcheck="false"
+            [ngModel]="text()"
+            (ngModelChange)="setText($event)"
+          ></textarea>
+        }
+        @case ('timezone') {
+          <input
+            type="text"
+            list="card-field-timezones"
+            [ngModel]="text()"
+            (ngModelChange)="setText($event)"
+          />
+          <datalist id="card-field-timezones">
+            @for (zone of timezones; track zone) {
+              <option [value]="zone"></option>
+            }
+          </datalist>
+        }
+        @default {
+          <input
+            type="text"
+            [class.card-field__template]="spec.type === 'template'"
+            [placeholder]="spec.type === 'cron' ? '0 7 * * *' : ''"
+            [ngModel]="text()"
+            (ngModelChange)="setText($event)"
+          />
+        }
+      }
+    </label>
+  }
+}
+@if (spec.help) {
+  <p class="card-field__help">{{ spec.help }}</p>
+}

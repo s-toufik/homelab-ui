@@ -1,8 +1,8 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
-import type { BlockKind } from '../domain/block-kind';
+import type { CardConfig } from '../domain/card-catalog';
 import {
-  addTab,
   activateTab,
+  addTab,
   allGroups,
   closeTab,
   createGroup,
@@ -16,20 +16,19 @@ import {
 } from '../domain/pane-layout';
 import {
   UNTITLED_WORKFLOW,
-  type BlockConfig,
-  type WorkflowDocument,
+  summaryOf,
+  type WorkflowDraft,
   type WorkflowSummary,
 } from '../domain/workflow';
 import {
-  LegacyTaskerStorage,
   WorkspaceSessionStorage,
   type DocumentDraft,
 } from '../infrastructure/storage/workspace-session.storage';
-import { BlockExecutor } from './block-executor';
+import { CardCatalogStore } from './card-catalog.store';
+import type { ListState } from './list-state';
+import { RunLauncher } from './run-launcher';
 import { TASKER_CONFIRM, TASKER_ID, WORKFLOW_REPOSITORY } from './tasker-tokens';
 import { WorkflowDocumentStore } from './workflow-document.store';
-
-export type ListState = 'loading' | 'ready' | 'error';
 
 const SESSION_WRITE_DELAY_MS = 300;
 
@@ -37,12 +36,13 @@ const SESSION_WRITE_DELAY_MS = 300;
 export class WorkspaceStore {
   private readonly repository = inject(WORKFLOW_REPOSITORY);
   private readonly session = inject(WorkspaceSessionStorage);
-  private readonly legacy = inject(LegacyTaskerStorage);
-  private readonly executor = inject(BlockExecutor);
+  private readonly launcher = inject(RunLauncher);
   private readonly confirm = inject(TASKER_CONFIRM);
   private readonly newId = inject(TASKER_ID);
+  private readonly cardCatalog = inject(CardCatalogStore);
   private writeTimer: ReturnType<typeof setTimeout> | null = null;
 
+  readonly catalog = this.cardCatalog.catalog;
   readonly documents = signal<ReadonlyMap<string, WorkflowDocumentStore>>(new Map());
   readonly layout = signal<LayoutNode>(createGroup('pane'));
   readonly activeGroupId = signal('pane');
@@ -52,6 +52,9 @@ export class WorkspaceStore {
   readonly listState = signal<ListState>('loading');
   readonly listError = signal<string | null>(null);
 
+  readonly editable = computed(() =>
+    this.workflows().filter((workflow) => workflow.state !== 'ARCHIVED'),
+  );
   readonly activeGroup = computed(
     () => findGroup(this.layout(), this.activeGroupId()) ?? allGroups(this.layout())[0],
   );
@@ -99,12 +102,23 @@ export class WorkspaceStore {
     this.placeTab(document.id, groupId, edge);
   }
 
-  addBlock(kind: BlockKind): void {
-    (this.activeDocument() ?? this.newCanvas()).addBlock(kind);
+  addCard(kind: string): void {
+    const catalog = this.catalog();
+    if (catalog) this.addCardWithConfig(catalog.defaultConfig(kind));
   }
 
-  addBlockWithConfig(config: BlockConfig, label?: string): void {
-    (this.activeDocument() ?? this.newCanvas()).addBlockWithConfig(config, label);
+  addCardWithConfig(config: CardConfig, label?: string): void {
+    (this.activeDocument() ?? this.newCanvas()).addCard(config, label);
+  }
+
+  wrapSelected(kind: string, name: string): void {
+    const catalog = this.catalog();
+    if (catalog) this.activeDocument()?.wrapSelected({ ...catalog.defaultConfig(kind), name });
+  }
+
+  unwrap(id: string): void {
+    const catalog = this.catalog();
+    if (catalog) this.activeDocument()?.unwrap(id, (kind) => catalog.outputs(kind)[0]);
   }
 
   moveTab(docId: string, groupId: string, edge: DropEdge): void {
@@ -125,7 +139,9 @@ export class WorkspaceStore {
 
     try {
       const saved = await this.repository.get(id);
-      this.register(this.toStore({ ...saved, dirty: false, persisted: true }));
+      const store = this.toStore({ ...saved, dirty: false, persisted: true });
+      store.applySaved(saved);
+      this.register(store);
       this.placeTab(id, groupId, edge);
     } catch (error) {
       this.listError.set((error as Error).message);
@@ -158,8 +174,9 @@ export class WorkspaceStore {
     if (!document || document.saving()) return;
     document.saving.set(true);
     try {
-      const summary = await this.repository.save(document.toDocument());
-      document.markSaved();
+      const saved = await this.repository.save(document.toDraft());
+      document.applySaved(saved);
+      const summary = summaryOf(saved);
       this.workflows.update((workflows) => [
         summary,
         ...workflows.filter((workflow) => workflow.id !== summary.id),
@@ -173,7 +190,8 @@ export class WorkspaceStore {
 
   async deleteWorkflow(id: string): Promise<void> {
     const summary = this.workflows().find((workflow) => workflow.id === id);
-    if (!this.confirm(`Delete "${summary?.name ?? UNTITLED_WORKFLOW}" from the database?`)) return;
+    const name = summary?.name ?? UNTITLED_WORKFLOW;
+    if (!this.confirm(`Delete "${name}"? Its queued and running runs are cancelled.`)) return;
     try {
       await this.repository.remove(id);
       this.workflows.update((workflows) => workflows.filter((workflow) => workflow.id !== id));
@@ -221,23 +239,21 @@ export class WorkspaceStore {
       if (open.size > 0) return;
     }
 
-    const legacy = this.legacy.takeWorkflow();
-    const document = this.createDocument(
-      legacy ? { ...legacy, id: this.newId(), dirty: true, persisted: false } : undefined,
-    );
+    const document = this.createDocument();
     const group = createGroup(this.newId(), [document.id]);
     this.layout.set(group);
     this.activeGroupId.set(group.id);
   }
 
-  private createDocument(draft?: DocumentDraft): WorkflowDocumentStore {
-    const empty: WorkflowDocument = {
+  private createDocument(): WorkflowDocumentStore {
+    const empty: WorkflowDraft = {
       id: this.newId(),
       name: UNTITLED_WORKFLOW,
-      blocks: [],
+      description: '',
+      cards: [],
       connections: [],
     };
-    const store = this.toStore(draft ?? { ...empty, dirty: false, persisted: false });
+    const store = this.toStore({ ...empty, dirty: false, persisted: false });
     this.register(store);
     return store;
   }
@@ -247,6 +263,6 @@ export class WorkspaceStore {
   }
 
   private toStore(draft: DocumentDraft): WorkflowDocumentStore {
-    return new WorkflowDocumentStore(draft, this.executor, this.newId);
+    return new WorkflowDocumentStore(draft, this.launcher, this.newId);
   }
 }
