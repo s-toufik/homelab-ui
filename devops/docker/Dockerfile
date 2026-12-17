@@ -7,7 +7,11 @@ RUN npm ci
 COPY . .
 RUN npx ng build
 
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine
+FROM ghcr.io/nginx/nginx-unprivileged:1.30.9-alpine
+
+USER root
+RUN apk upgrade --no-cache
+USER 101
 
 COPY --from=builder /app/dist/homelab-ui/browser /usr/share/nginx/html
 COPY devops/docker/default.conf.template /etc/nginx/templates/default.conf.template
