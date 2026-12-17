@@ -23,7 +23,6 @@ import {
   type Chip,
 } from './scene-kit';
 
-/* Where each scope's tower stands: the known scopes on their own continent, any others on spare land. */
 const ANCHORS: Readonly<Record<string, readonly [number, number]>> = {
   assistant: [47, 9],
   observe: [41, -100],
@@ -45,7 +44,6 @@ const toVec = (lat: number, lng: number, r = 1): THREE.Vector3 => {
   return V(Math.cos(a) * Math.sin(b) * r, Math.sin(a) * r, Math.cos(a) * Math.cos(b) * r);
 };
 
-/* Land from Natural Earth, painted on a small map so each point of the sphere can ask "is this land?". */
 function landMask(): (lat: number, lng: number) => boolean {
   const W = 1024;
   const H = 512;
@@ -132,7 +130,6 @@ export const mountAtlas: MountScene = (host, scopes, events, options): CenterSce
   const world = new THREE.Group();
   scene.add(world);
 
-  // The ocean: matte and low in contrast, lit from the viewer's upper left, with a thin atmosphere at the rim.
   const light = { value: V() };
   world.add(
     new THREE.Mesh(
@@ -174,7 +171,6 @@ export const mountAtlas: MountScene = (host, scopes, events, options): CenterSce
   );
   world.add(sphereGrid(R * 1.002, 0x7fa7ff, 0.045, 24, 12));
 
-  // Land as fine dots that gather into the continents when the Center opens.
   const candidates = shell.small ? 26000 : 42000;
   const at: number[] = [];
   const from: number[] = [];
@@ -228,7 +224,6 @@ export const mountAtlas: MountScene = (host, scopes, events, options): CenterSce
     ),
   );
 
-  // One glass tower per scope, standing on its continent; one floor per page.
   const floorGeometry = new RoundedBoxGeometry(0.66, 0.05, 0.66, 2, 0.04);
   const floorEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.66, 0.05, 0.66));
   const gapOut = shell.small ? 0.74 : 0.6;
@@ -328,7 +323,6 @@ export const mountAtlas: MountScene = (host, scopes, events, options): CenterSce
     };
   });
 
-  // Great-circle arcs from the first scope (the Assistant) to every other, with a slow light running along each.
   const arcs = towers.slice(1).map((tower) => {
     const a = towers[0].normal;
     const b = tower.normal;
@@ -381,7 +375,6 @@ export const mountAtlas: MountScene = (host, scopes, events, options): CenterSce
   const leadId = (): string | null =>
     towers.find((tw) => tw.floors.some((fl) => fl.id === target.part))?.id ?? target.scope;
 
-  // Bringing a tower forward: the globe turns so the tower stands upright toward the viewer, and the camera settles beside it.
   const turning = { from: new THREE.Quaternion(), to: new THREE.Quaternion(), k: 1 };
   let shown: string | null = null;
   const bring = () => {
@@ -487,12 +480,10 @@ export const mountAtlas: MountScene = (host, scopes, events, options): CenterSce
       );
     }
 
-    // Names: one chip per scope over its tower, and one per floor beside the risen tower.
     const { width, height } = shell;
     labels.clear(width, height);
     const taken: number[][] = [];
     const right = side.set(1, 0, 0).applyQuaternion(camera.quaternion).clone();
-    // The tower in front and its floors claim room first; the other towers take what is left.
     const ordered = [...towers].sort((a, b) => Number(b.id === lead) - Number(a.id === lead));
     for (const tower of ordered) {
       const chip: Chip = tower.chip;
@@ -517,7 +508,6 @@ export const mountAtlas: MountScene = (host, scopes, events, options): CenterSce
       chip.place(where?.[0] ?? 0, where?.[1] ?? 0, !!where);
       chip.flag('is-dim', !!lead && tower.id !== lead);
       chip.flag('is-on', tower.id === hoverTower);
-      // A directory beside the risen tower: a name per floor, in floor order, spread so none overlap.
       const rows: {
         floor: (typeof tower.floors)[number];
         edge: [number, number];

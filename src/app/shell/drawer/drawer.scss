@@ -262,7 +262,11 @@
 }
 
 .drawer__signout {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
   font-size: 0.82rem;
   color: var(--text-muted);
-  text-decoration: none;
+  cursor: pointer;
 }

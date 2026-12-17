@@ -12,7 +12,13 @@ import { PaneState } from './pane-state';
   },
   template: `
     @if (state().pinned()) {
-      <div class="side-pane__backdrop" (click)="state().setPinned(false)"></div>
+      <button
+        type="button"
+        tabindex="-1"
+        aria-label="Close"
+        class="hl-dismiss side-pane__backdrop"
+        (click)="state().setPinned(false)"
+      ></button>
     } @else if (edge()) {
       <div
         class="side-pane__edge"

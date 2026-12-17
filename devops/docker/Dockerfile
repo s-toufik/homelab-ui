@@ -1,6 +1,4 @@
-# The build output is static files, the same for every CPU: build once on the builder's own
-# platform, then copy it into an nginx image for each target platform (amd64 for the server).
-FROM --platform=$BUILDPLATFORM node:22-alpine AS builder
+FROM --platform=$BUILDPLATFORM node:24-alpine AS builder
 
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -9,9 +7,9 @@ RUN npm ci
 COPY . .
 RUN npx ng build
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.30.6-alpine
 
 COPY --from=builder /app/dist/homelab-ui/browser /usr/share/nginx/html
-COPY devops/docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY devops/docker/default.conf.template /etc/nginx/templates/default.conf.template
 
 EXPOSE 8080

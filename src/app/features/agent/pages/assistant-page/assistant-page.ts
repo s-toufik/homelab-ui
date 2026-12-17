@@ -200,12 +200,12 @@ export class AssistantPage {
 
   protected remove(conversation: ConversationEntry): void {
     const open = conversation.id === this.store.sessionId();
-    this.store.deleteConversation(conversation.id);
+    void this.store.deleteConversation(conversation.id);
     if (open || this.routeId() === conversation.id) void this.router.navigate(['/assistant']);
   }
 
   protected removeAll(): void {
-    this.store.deleteAll((agent) => this.access.canUseAgent(agent));
+    void this.store.deleteAll((agent) => this.access.canUseAgent(agent));
     void this.router.navigate(['/assistant']);
   }
 

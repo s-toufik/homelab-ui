@@ -482,6 +482,15 @@ textarea.hl-input {
   cursor: pointer;
 }
 
+.hl-dismiss {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
 .hl-badge {
   display: inline-flex;
   align-items: center;

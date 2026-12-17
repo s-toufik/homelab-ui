@@ -40,14 +40,14 @@
             maxlength="4000"
           ></textarea>
         </label>
-        <label class="hl-field">
+        <div class="hl-field">
           Screenshot (optional)
           <app-screenshot-picker
-            [preview]="form.screenshot()"
+            [preview]="form.preview()"
             (picked)="form.attach($event.file, $event.name)"
             (cleared)="form.clearScreenshot()"
           />
-        </label>
+        </div>
         <div class="hl-row">
           <button
             type="submit"
@@ -89,7 +89,7 @@
                 <ul class="issues-page__list">
                   @for (report of group.reports; track report.id) {
                     <li class="issues-page__report">
-                      @if (report.screenshotDataUrl; as url) {
+                      @if (list.screenshots().get(report.id); as url) {
                         <div
                           class="issues-page__thumb-wrap"
                           (mouseenter)="peeking.set(report.id)"

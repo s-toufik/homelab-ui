@@ -7,14 +7,15 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { PreferencesStore } from '@shared/application/preferences.store';
 import {
+  DEFAULT_THEME_PREFERENCES,
+  isThemeChoice,
   resolveTheme,
   themeOption,
   type ThemeChoice,
   type ThemeId,
 } from '../domain/theme-preferences';
-import { ThemePreferencesStorage } from '../infrastructure/theme-preferences.storage';
-import { THEME_ACCOUNT } from './theme-account';
 
 export const COLOR_SCHEME_QUERY = new InjectionToken<MediaQueryList | null>('COLOR_SCHEME_QUERY', {
   factory: () => globalThis.matchMedia?.('(prefers-color-scheme: dark)') ?? null,
@@ -22,11 +23,13 @@ export const COLOR_SCHEME_QUERY = new InjectionToken<MediaQueryList | null>('COL
 
 @Injectable({ providedIn: 'root' })
 export class ThemeStore {
-  private readonly storage = inject(ThemePreferencesStorage);
-  private readonly account = inject(THEME_ACCOUNT, { optional: true });
+  private readonly preferences = inject(PreferencesStore);
   private readonly query = inject(COLOR_SCHEME_QUERY);
 
-  readonly choice = signal<ThemeChoice>(this.storage.read().theme);
+  readonly choice = computed<ThemeChoice>(() => {
+    const theme = this.preferences.preferences().theme;
+    return isThemeChoice(theme) ? theme : DEFAULT_THEME_PREFERENCES.theme;
+  });
   readonly prefersDark = signal(this.query?.matches ?? false);
   readonly active = computed<ThemeId>(() => resolveTheme(this.choice(), this.prefersDark()));
 
@@ -45,15 +48,6 @@ export class ThemeStore {
   }
 
   choose(choice: ThemeChoice): void {
-    this.choice.set(choice);
-    this.storage.write({ theme: choice });
-    void this.account?.write(choice).catch(() => undefined);
-  }
-
-  async loadFromAccount(): Promise<void> {
-    const saved = await this.account?.read().catch(() => null);
-    if (!saved || saved === this.choice()) return;
-    this.choice.set(saved);
-    this.storage.write({ theme: saved });
+    this.preferences.change({ theme: choice });
   }
 }

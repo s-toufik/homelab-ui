@@ -1,26 +1,27 @@
 import { Injectable, inject } from '@angular/core';
 import type { AgentRequestBody } from '../../domain/agent-request';
 import type { StreamEvent, StreamEventType } from '../../domain/stream-event';
-import { HomelabServer } from '@shared/infrastructure/homelab-server';
-import { agentAddress } from './agent-address';
+import { HomelabApi } from '@shared/infrastructure/homelab-api';
+import { agentPath } from './agent-path';
 
 @Injectable({ providedIn: 'root' })
 export class AgentApiService {
-  private readonly server = inject(HomelabServer);
+  private readonly api = inject(HomelabApi);
 
   async *stream(
     agent: string,
     body: AgentRequestBody,
     signal: AbortSignal,
   ): AsyncGenerator<StreamEvent> {
-    const response = await fetch(this.server.api(agentAddress(agent), '/v1/api2a'), {
+    const response = await this.api.send(agentPath(agent, '/v1/api2a'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body,
+      accept: 'text/event-stream',
       signal,
+      timeoutMs: null,
     });
 
-    if (!response.ok || !response.body) {
+    if (!response.body) {
       throw new Error(`Agent request failed (${response.status})`);
     }
 

@@ -15,7 +15,7 @@ export interface NewReport {
   readonly description: string;
   readonly pagePath: string;
   readonly userAgent: string;
-  readonly screenshotDataUrl: string | null;
+  readonly screenshot: Blob | null;
 }
 
 export interface IssueReport {
@@ -25,7 +25,7 @@ export interface IssueReport {
   readonly description: string;
   readonly pagePath: string;
   readonly userAgent: string;
-  readonly screenshotDataUrl: string | null;
+  readonly hasScreenshot: boolean;
   readonly status: ReportStatus;
   readonly createdAt: string;
 }

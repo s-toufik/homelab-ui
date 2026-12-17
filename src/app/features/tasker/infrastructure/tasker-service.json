@@ -1,6 +1,0 @@
-{
-  "key": "tasker-service",
-  "port": 8003,
-  "subpath": null,
-  "api": "/api/tasker"
-}

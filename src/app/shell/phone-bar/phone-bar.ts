@@ -13,10 +13,7 @@ const TITLES: Readonly<Record<string, string>> = {
   today: 'Today',
   assistant: 'Assistant',
   agents: 'Agents',
-  map: 'Map',
-  people: 'People',
   appearance: 'Appearance',
-  account: 'Account',
 };
 
 @Component({

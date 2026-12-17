@@ -26,7 +26,6 @@
   }
 }
 
-/* The 3D styles: a night scene whatever the theme, with glass name chips that follow its objects. */
 .center__scene {
   position: absolute;
   inset: 0;
@@ -34,7 +33,6 @@
   background: #04070f;
   outline: none;
 
-  /* Drawn over the canvas and the names, which would cover a ring on the host itself. */
   &:focus-visible::after {
     content: '';
     position: absolute;
@@ -138,7 +136,6 @@
   }
 }
 
-/* Starmap names in the chart's own lettering, without glass. */
 .center__scene.is-chart ::ng-deep .scene-chip {
   border-color: transparent;
   background: none;
@@ -382,7 +379,6 @@
     bottom: calc(3.6rem + var(--safe-bottom));
   }
 
-  /* Slimmer names, so a scope's pages all find room round it; the tap area stays as large. */
   .center__scene ::ng-deep .scene-chip {
     padding: 0.2rem 0.5rem 0.2rem 0.4rem;
     font-size: 0.7rem;

@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import type { CenterScene, MountScene, SceneTarget } from './center-scene';
 import { SceneShell, TAU, V, clamp, claimSpot, ease, spotsAround, hdr, stars } from './scene-kit';
 
-/* Where each scope's planet sits on the chart, and its size; scopes the chart does not know go round the edge. */
 const PLANETS: Readonly<Record<string, readonly [number, number, number]>> = {
   assistant: [-1.2, 0.6, 1.05],
   observe: [5.6, -3.4, 0.8],
@@ -49,7 +48,6 @@ function markerTexture(color: string, shape: (typeof SHAPES)[number]): THREE.Tex
   return texture;
 }
 
-/* A planet drawn in contour lines from 3D noise, with a bright rim. */
 const planetMaterial = (color: string) =>
   new THREE.ShaderMaterial({
     uniforms: {
@@ -77,7 +75,6 @@ const planetMaterial = (color: string) =>
     transparent: true,
   });
 
-/* A route: a glowing tube that draws itself on, with a light travelling along it. */
 const routeMaterial = (color: number, phase: number, strength: number, time: { value: number }) =>
   new THREE.ShaderMaterial({
     uniforms: {
@@ -203,7 +200,6 @@ export const mountStarmap: MountScene = (host, scopes, events, options): CenterS
     return { id: scope.id, g, globe, material, rings, ringMaterials, moons, r, level: 1, chip };
   });
 
-  // Routes from the first scope (the Assistant) to every other, plus a few long sweeps across the chart.
   const routes: { material: THREE.ShaderMaterial; scope: string | null; delay: number }[] = [];
   if (planets.length) {
     const centre = planets[0].g.position;
@@ -345,7 +341,6 @@ export const mountStarmap: MountScene = (host, scopes, events, options): CenterS
     const { width, height } = shell;
     labels.clear(width, height);
     const taken: number[][] = [];
-    // The planet in front and its pages claim room first; the other planets take what is left.
     const ordered = [...planets].sort((a, b) => Number(b.id === lead) - Number(a.id === lead));
     for (const planet of ordered) {
       const screen = shell.screenOf(

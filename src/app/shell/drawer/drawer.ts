@@ -1,7 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { GatewaySession } from '@shared/infrastructure/gateway-session';
-import { AccessStore } from '../application/access.store';
+import { OidcSession } from '@shared/infrastructure/oidc-session';
 import { ASSISTANT_PANEL, type RecentItem } from '../application/assistant-panel';
 import { CommandPaletteStore } from '../application/commands';
 import { LAYOUT_STORAGE, LayoutStore } from '../application/layout.store';
@@ -41,8 +40,7 @@ export function groupByDay(items: readonly RecentItem[], now = Date.now()): Conv
 export class Drawer {
   protected readonly ui = inject(LayoutStore);
   protected readonly nav = inject(NavigationStore);
-  protected readonly access = inject(AccessStore);
-  protected readonly session = inject(GatewaySession);
+  protected readonly session = inject(OidcSession);
   private readonly palette = inject(CommandPaletteStore);
   private readonly router = inject(Router);
   private readonly storage = inject(LAYOUT_STORAGE);

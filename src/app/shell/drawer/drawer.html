@@ -67,16 +67,6 @@
     >
       <app-feature-icon [paths]="icons.agents" [size]="17" />Agents
     </a>
-    @if (access.isAdmin()) {
-      <a
-        class="drawer__item"
-        routerLink="/map"
-        routerLinkActive="drawer__item--on"
-        (click)="close()"
-      >
-        <app-feature-icon [paths]="icons.map" [size]="17" />Map
-      </a>
-    }
 
     @if (nav.sections().length) {
       <button
@@ -150,20 +140,13 @@
   </div>
 
   <div class="drawer__bottom">
-    @if (access.isAdmin()) {
-      <a class="drawer__item" routerLink="/people" (click)="close()"
-        ><app-feature-icon [paths]="icons.people" [size]="17" />People</a
-      >
-    }
     <a class="drawer__item" routerLink="/appearance" (click)="close()"
       ><app-feature-icon [paths]="icons.settings" [size]="17" />Appearance</a
     >
     <div class="drawer__me">
       <span class="drawer__avatar">{{ name().charAt(0).toUpperCase() }}</span>
-      <a class="drawer__name" routerLink="/account" (click)="close()">{{ name() }}</a>
-      @if (session.enabled) {
-        <a class="drawer__signout" [href]="session.signOutUrl">Sign out</a>
-      }
+      <a class="drawer__name" [href]="session.accountUrl">{{ name() }}</a>
+      <button type="button" class="drawer__signout" (click)="session.signOut()">Sign out</button>
     </div>
   </div>
 </nav>

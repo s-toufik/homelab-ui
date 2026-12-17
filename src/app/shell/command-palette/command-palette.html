@@ -1,5 +1,12 @@
 @if (store.isOpen()) {
-  <div class="palette__backdrop" appScrollLock (click)="store.close()"></div>
+  <button
+    type="button"
+    tabindex="-1"
+    aria-label="Close"
+    class="hl-dismiss palette__backdrop"
+    appScrollLock
+    (click)="store.close()"
+  ></button>
   <div class="palette" role="dialog" aria-modal="true" aria-label="Search or ask">
     <div class="palette__field">
       <svg
@@ -20,6 +27,7 @@
         type="text"
         role="combobox"
         aria-autocomplete="list"
+        aria-expanded="true"
         aria-controls="palette-results"
         aria-label="Search or ask anything"
         placeholder="Search a page, a conversation, or ask"

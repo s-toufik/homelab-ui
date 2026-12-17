@@ -64,7 +64,6 @@ export function blankDraft(): RecipeDraft {
   };
 }
 
-/** What a save keeps of a draft: ingredient lines without a name and method steps without text are left out. */
 export function savableDraft(draft: RecipeDraft): RecipeDraft {
   return {
     ...draft,
@@ -73,7 +72,6 @@ export function savableDraft(draft: RecipeDraft): RecipeDraft {
   };
 }
 
-/** Why a draft cannot be saved yet, or null: it needs a title and an ingredient; the method can come later. */
 export function draftProblem(draft: RecipeDraft): string | null {
   if (!draft.title.trim()) return 'Give the recipe a title before saving.';
   if (!draft.ingredients.some((line) => line.name.trim() !== '')) {
@@ -82,12 +80,10 @@ export function draftProblem(draft: RecipeDraft): string | null {
   return null;
 }
 
-/** Whether saving `draft` would store the same recipe as `saved`. */
 export function sameDraft(draft: RecipeDraft, saved: RecipeDraft): boolean {
   return canonical(savableDraft(draft)) === canonical(savableDraft(saved));
 }
 
-/* JSON with sorted keys and no unset fields, so two equal drafts read the same whichever code built them. */
 function canonical(value: unknown): string {
   return JSON.stringify(value, (_key, part: unknown) =>
     part && typeof part === 'object' && !Array.isArray(part)

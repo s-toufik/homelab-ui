@@ -1,64 +1,64 @@
 import { Injectable, inject } from '@angular/core';
-import { GatewayApi } from '@shared/infrastructure/gateway-api';
-import { HomelabServer } from '@shared/infrastructure/homelab-server';
+import { HomelabApi } from '@shared/infrastructure/homelab-api';
+import { PORTAL_PATH } from '@shared/infrastructure/portal-path';
 import type { IssueReport, NewReport, ReportStatus } from '../../domain/report';
-import ISSUES_API from '../issues.json';
 
-interface ReportRow {
+export const ISSUES_URL = `${PORTAL_PATH}/v1/issues`;
+
+interface IssueBody {
   readonly id: string;
   readonly reporter: string;
   readonly title: string;
   readonly description: string;
   readonly page_path: string;
   readonly user_agent: string;
-  readonly screenshot_data_url: string | null;
+  readonly has_screenshot: boolean;
   readonly status: ReportStatus;
   readonly created_at: string;
 }
 
-function toReport(row: ReportRow): IssueReport {
+function toReport(body: IssueBody): IssueReport {
   return {
-    id: row.id,
-    reporter: row.reporter,
-    title: row.title,
-    description: row.description,
-    pagePath: row.page_path,
-    userAgent: row.user_agent,
-    screenshotDataUrl: row.screenshot_data_url,
-    status: row.status,
-    createdAt: row.created_at,
+    id: body.id,
+    reporter: body.reporter,
+    title: body.title,
+    description: body.description,
+    pagePath: body.page_path,
+    userAgent: body.user_agent,
+    hasScreenshot: body.has_screenshot,
+    status: body.status,
+    createdAt: body.created_at,
   };
+}
+
+function issueUrl(id: string, path = ''): string {
+  return `${ISSUES_URL}/${encodeURIComponent(id)}${path}`;
 }
 
 @Injectable({ providedIn: 'root' })
 export class IssueRepository {
-  private readonly api = inject(GatewayApi);
-  private readonly server = inject(HomelabServer);
+  private readonly api = inject(HomelabApi);
 
   async create(report: NewReport): Promise<void> {
-    await this.api.send(this.server.api(ISSUES_API, '/reports'), {
-      method: 'POST',
-      body: {
-        title: report.title,
-        description: report.description,
-        page_path: report.pagePath,
-        user_agent: report.userAgent,
-        screenshot_data_url: report.screenshotDataUrl,
-      },
-    });
+    const form = new FormData();
+    form.set('title', report.title);
+    form.set('description', report.description);
+    form.set('page_path', report.pagePath);
+    form.set('user_agent', report.userAgent);
+    if (report.screenshot) form.set('screenshot', report.screenshot, 'screenshot.jpg');
+    await this.api.send(ISSUES_URL, { method: 'POST', body: form });
   }
 
   async list(): Promise<IssueReport[]> {
-    const rows = await this.api.json<ReportRow[]>(
-      this.server.api(ISSUES_API, '/reports?select=*&order=created_at.desc'),
-    );
-    return rows.map(toReport);
+    const body = await this.api.json<{ issues: IssueBody[] }>(ISSUES_URL);
+    return body.issues.map(toReport);
+  }
+
+  async screenshot(id: string): Promise<Blob> {
+    return (await this.api.send(issueUrl(id, '/screenshot'), { accept: 'image/*' })).blob();
   }
 
   async updateStatus(id: string, status: ReportStatus): Promise<void> {
-    await this.api.send(this.server.api(ISSUES_API, `/reports?id=eq.${encodeURIComponent(id)}`), {
-      method: 'PATCH',
-      body: { status },
-    });
+    await this.api.send(issueUrl(id), { method: 'PATCH', body: { status } });
   }
 }

@@ -1,21 +1,13 @@
 import { Injectable, inject } from '@angular/core';
-import { HomelabServer } from '@shared/infrastructure/homelab-server';
-import AGENT from '../agent.json';
-
-const TIMEOUT_MS = 4000;
+import { HomelabApi } from '@shared/infrastructure/homelab-api';
+import { SUPERVISOR } from '../../domain/agent-directory';
+import { agentPath } from './agent-path';
 
 @Injectable({ providedIn: 'root' })
 export class AgentHealthService {
-  private readonly server = inject(HomelabServer);
+  private readonly api = inject(HomelabApi);
 
-  async isReady(): Promise<boolean> {
-    try {
-      const response = await fetch(this.server.api(AGENT, AGENT.healthPath), {
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-      return response.ok;
-    } catch {
-      return false;
-    }
+  isReady(agent: string = SUPERVISOR): Promise<boolean> {
+    return this.api.isReady(agentPath(agent));
   }
 }

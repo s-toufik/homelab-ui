@@ -1,27 +1,24 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { PrometheusQueryService } from '@shared/infrastructure/prometheus-query.service';
 import { PageHeader } from '@shared/ui/page-header/page-header';
 import { AccessStore } from '@shell/application/access.store';
 import { AGENT_ORDER } from '../../agent.feature';
+import { AgentActivityStore } from '../../application/agent-activity.store';
 import { AgentStore } from '../../application/agent.store';
 import { AgentScene } from '../../components/agent-scene/agent-scene';
 import {
-  SUPERVISOR,
-  activeByAgent,
-  delegationsFrom,
+  NO_ACTIVITY,
   delegationsInProgress,
+  mergedDelegations,
   moodOf,
-  type Delegation,
   phraseOf,
+  reportedDelegations,
   type AgentMood,
+  type Delegation,
 } from '../../domain/agent-activity';
+import { SUPERVISOR } from '../../domain/agent-directory';
 import { agentLook } from '../../domain/agent-looks';
 
-const POLL_MS = 5_000;
-const ACTIVE_QUERY =
-  'sum by (job, service_name) (http_server_active_requests{job=~"(.+/)?agent-.+"})';
-const DELEGATIONS_QUERY = 'sum by (job, service_name, peer) (agent_delegations_active)';
 const NARROW = '(max-width: 767px)';
 
 export interface MapPoint {
@@ -73,26 +70,19 @@ export function gutterPath(from: MapPoint, to: MapPoint): string {
 export class AgentsPage {
   private readonly store = inject(AgentStore);
   private readonly access = inject(AccessStore);
-  private readonly prometheus = inject(PrometheusQueryService);
+  private readonly reported = inject(AgentActivityStore);
 
-  protected readonly server = signal<Record<string, number>>({});
-  protected readonly serverDelegations = signal<Delegation[]>([]);
-  protected readonly serverKnown = signal(false);
-
-  private readonly delegationList = computed<Delegation[]>(() => {
-    const local = this.store.isStreaming()
-      ? delegationsInProgress(
-          this.store.agentName(),
-          [...this.store.messages()].reverse().find((m) => m.role === 'assistant')?.progress,
-        )
-      : [];
-    const all = [...this.serverDelegations()];
-    for (const delegation of local) {
-      if (!all.some((d) => d.from === delegation.from && d.to === delegation.to))
-        all.push(delegation);
-    }
-    return all;
-  });
+  private readonly delegationList = computed<Delegation[]>(() =>
+    mergedDelegations(
+      this.store.isStreaming()
+        ? delegationsInProgress(
+            this.store.agentName(),
+            [...this.store.messages()].reverse().find((m) => m.role === 'assistant')?.progress,
+          )
+        : [],
+      reportedDelegations(this.reported.activity()),
+    ),
+  );
 
   protected readonly asking = computed(
     () =>
@@ -105,22 +95,25 @@ export class AgentsPage {
   protected readonly narrow = signal(globalThis.matchMedia?.(NARROW).matches ?? false);
   protected readonly selectedName = signal<string | null>(null);
 
-  protected readonly agents = computed(() => {
+  private readonly names = computed(() => {
     const known = this.store.agents().map((agent) => agent.name);
     const names = known.length ? known : [...AGENT_ORDER];
-    const ordered = [
+    return [
       ...AGENT_ORDER.filter((name) => names.includes(name)),
       ...names.filter((name) => !AGENT_ORDER.includes(name)),
     ].filter((name) => this.access.canUseAgent(name));
+  });
+
+  protected readonly agents = computed(() => {
     const streaming = this.store.isStreaming() ? this.store.agentName() : null;
-    return ordered.map((name) => {
+    const activity = this.reported.activity();
+    return this.names().map((name) => {
       const conversations = this.store.conversations().filter((c) => c.agent === name);
       const waitingPlans = this.store.waiting().filter((c) => c.agent === name).length;
       const mood: AgentMood = moodOf({
         localPhase: streaming === name ? this.store.phase() : null,
-        serverActive:
-          (this.server()[name] ?? 0) +
-          this.delegationList().filter((delegation) => delegation.to === name).length,
+        turns: (activity.get(name) ?? NO_ACTIVITY).turns,
+        delegated: this.delegationList().filter((delegation) => delegation.to === name).length,
         waitingPlans,
       });
       return {
@@ -167,15 +160,11 @@ export class AgentsPage {
   constructor() {
     const destroyRef = inject(DestroyRef);
     void this.store.loadDirectory();
+    destroyRef.onDestroy(this.reported.watch(() => this.names()));
     const media = globalThis.matchMedia?.(NARROW);
     const onMedia = (event: MediaQueryListEvent) => this.narrow.set(event.matches);
     media?.addEventListener?.('change', onMedia);
     destroyRef.onDestroy(() => media?.removeEventListener?.('change', onMedia));
-    if (this.access.can('page:metrics') || this.access.can('page:dashboards')) {
-      void this.poll();
-      const timer = setInterval(() => void this.poll(), POLL_MS);
-      destroyRef.onDestroy(() => clearInterval(timer));
-    }
   }
 
   protected stateLabel(mood: AgentMood, asked = false): string {
@@ -186,17 +175,5 @@ export class AgentsPage {
       trouble: 'needs a look',
       idle: 'resting',
     }[mood];
-  }
-
-  private async poll(): Promise<void> {
-    const [active, delegated] = await Promise.allSettled([
-      this.prometheus.vector(ACTIVE_QUERY),
-      this.prometheus.vector(DELEGATIONS_QUERY),
-    ]);
-    if (active.status === 'fulfilled') this.server.set(activeByAgent(active.value));
-    this.serverDelegations.set(
-      delegated.status === 'fulfilled' ? delegationsFrom(delegated.value) : [],
-    );
-    this.serverKnown.set(active.status === 'fulfilled' || delegated.status === 'fulfilled');
   }
 }
