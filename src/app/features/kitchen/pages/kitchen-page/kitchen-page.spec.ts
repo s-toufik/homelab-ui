@@ -33,7 +33,6 @@ function render(): ComponentFixture<KitchenPage> {
       { provide: RecipeRepository, useValue: { list: () => new Promise(() => {}) } },
     ],
   });
-  // The child cards have their own stores and APIs; this spec is about the page's own chrome.
   TestBed.overrideComponent(KitchenPage, {
     set: { imports: [DecimalPipe, RouterLink, ScrollLockDirective], schemas: [NO_ERRORS_SCHEMA] },
   });
@@ -117,7 +116,6 @@ describe('KitchenPage', () => {
     fixture.detectChanges();
     expect(lit()).toBe('Ingredients');
 
-    // Once the scroll has stopped, scrolling by hand moves the tabs again.
     vi.advanceTimersByTime(1000);
     globalThis.dispatchEvent(new Event('scroll'));
     fixture.detectChanges();

@@ -96,7 +96,6 @@
   min-height: 0;
 }
 
-// Phone: the page scrolls as a whole, so the panel pins to the screen and fills it.
 @media (max-width: 767px) {
   .assistant-drawer {
     position: fixed;

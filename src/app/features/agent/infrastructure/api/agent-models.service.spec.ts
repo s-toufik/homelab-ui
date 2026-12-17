@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { API_ROUTING, HOMELAB_SERVER_URL } from '@shared/infrastructure/homelab-server';
+import { provideSignedIn } from '@shared/testing/session.testing';
 import { AgentModelsService } from './agent-models.service';
 
 describe('AgentModelsService', () => {
@@ -7,7 +7,7 @@ describe('AgentModelsService', () => {
 
   function service(): AgentModelsService {
     TestBed.configureTestingModule({
-      providers: [{ provide: HOMELAB_SERVER_URL, useValue: 'http://server' }],
+      providers: provideSignedIn(),
     });
     return TestBed.inject(AgentModelsService);
   }
@@ -27,7 +27,7 @@ describe('AgentModelsService', () => {
 
     const listing = await service().list();
 
-    expect(fetch.mock.calls[0][0]).toBe('http://server:8000/v1/models');
+    expect(fetch.mock.calls[0][0]).toBe('/api/agents/supervisor/v1/models');
     expect(listing).toEqual({
       models: [{ name: 'qwen3-8b', contextTokens: 16384, maxOutputTokens: 4096, thinking: false }],
       pinnedSteps: { act: 'big-model' },
@@ -39,14 +39,7 @@ describe('AgentModelsService', () => {
       .fn()
       .mockResolvedValue(new Response(JSON.stringify({ models: [], pinned_steps: {} })));
     vi.stubGlobal('fetch', fetch);
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: HOMELAB_SERVER_URL, useValue: 'https://homelab' },
-        { provide: API_ROUTING, useValue: 'gateway' },
-      ],
-    });
-
-    await TestBed.inject(AgentModelsService).list('observation');
+    await service().list('observation');
 
     expect(fetch.mock.calls[0][0]).toBe('/api/agents/observation/v1/models');
   });

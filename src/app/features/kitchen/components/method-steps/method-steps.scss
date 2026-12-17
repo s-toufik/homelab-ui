@@ -1,4 +1,3 @@
-// Cards adapt to their own width, so they read the same in a phone column or a desktop column.
 :host {
   display: block;
   container-type: inline-size;
@@ -228,7 +227,6 @@
   }
 }
 
-// In a narrow card the step number and bin share the top line, so the text gets the full width.
 @container (max-width: 32rem) {
   .method-steps__row {
     display: grid;

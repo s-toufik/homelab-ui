@@ -1,55 +1,28 @@
-install:
-	npm install
+.DEFAULT_GOAL := help
 
-update_dependency:
-ifdef PACKAGE
-	npm update $(PACKAGE)
-else
-	npm update
-endif
+help: ## List the targets
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
-test:
-	npx ng test --watch=false
+install: ## Install the dependencies
+	npm ci
 
-lint:
-	npx prettier --check .
+start: ## Serve the portal on localhost:4200, against HOMELAB_URL
+	npm start
 
-fix:
-	npx prettier --write .
+build: ## Build the portal into dist/
+	npm run build
 
-format:
-	npx prettier --write .
+format: ## Format every file
+	npm run format
 
-typecheck:
-	npx tsc -p tsconfig.app.json --noEmit
+check: ## Run every check CI runs
+	npm run format:check
+	npm run lint
+	npm run typecheck
+	npm run test:ci
 
-check:
-	$(MAKE) lint
-	$(MAKE) typecheck
-	$(MAKE) test
-
-# --- run -------------------------------------------------------------------
-run:
-	npx ng serve
-
-clean:
-	rm -rf dist .angular/cache
-
-build:
-	rm -rf dist
-	npx ng build
-
-docker_build:
+image: ## Build the image as homelab-ui:local
 	docker build -f devops/docker/Dockerfile -t homelab-ui:local .
 
-# Publishes the image homelab-infra runs, for both x86-64 servers and ARM machines.
-# Needs `docker login` and a buildx builder (Docker Desktop has one). TAG=1.2.0 for a release.
-IMAGE ?= toufik142/homelab-ui
-TAG ?= manual
-docker_publish:
-	docker buildx build --platform linux/amd64,linux/arm64 \
-	  -f devops/docker/Dockerfile -t $(IMAGE):$(TAG) --push .
-
-# --- git hooks ---------------------------------------------------------------
-hooks:
-	pre-commit install --hook-type pre-commit --hook-type pre-push
+hooks: ## Install the git hooks
+	pre-commit install --hook-type pre-commit

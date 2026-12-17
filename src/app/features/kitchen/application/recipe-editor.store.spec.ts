@@ -40,7 +40,6 @@ function version(versionNumber: number, draft: RecipeDraft): RecipeVersion {
   };
 }
 
-/* The kitchen service, holding one recipe, r1, at version 1. */
 class FakeRecipes {
   versions: RecipeVersion[] = [version(1, saved)];
   readonly created: RecipeDraft[] = [];

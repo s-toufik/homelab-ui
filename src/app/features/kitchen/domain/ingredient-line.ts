@@ -1,6 +1,5 @@
 import { toGrams, type Unit, type UnitWeights } from './unit';
 
-/** A recipe line; its own weights (a piece, a density) come from the ingredient picked, or by hand. */
 export interface IngredientLine extends UnitWeights {
   readonly name: string;
   readonly quantity: number;

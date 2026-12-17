@@ -1,6 +1,13 @@
 @if (loading() || error() || ingredient()) {
-  <div class="ingredient-detail-modal-backdrop" appScrollLock (click)="close()">
-    <div class="ingredient-detail-modal" (click)="$event.stopPropagation()">
+  <div class="ingredient-detail-modal-backdrop" appScrollLock>
+    <button
+      type="button"
+      tabindex="-1"
+      aria-label="Close"
+      class="hl-dismiss ingredient-detail-modal-backdrop__dismiss"
+      (click)="close()"
+    ></button>
+    <div class="ingredient-detail-modal">
       <div class="ingredient-detail-modal__head">
         <h3>Full ingredient card</h3>
         <button type="button" class="ingredient-detail-modal__close" (click)="close()">✕</button>

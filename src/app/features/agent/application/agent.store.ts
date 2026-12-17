@@ -1,53 +1,48 @@
-import {
-  applyProgress,
-  emptyProgress,
-  parseProgress,
-  settle,
-  type RunEnd,
-} from '../domain/agent-progress';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { PreferencesStore } from '@shared/application/preferences.store';
 import type { SwarmPhase } from '@shared/ui/swarm-avatar/swarm-avatar';
 import { newId } from '@shared/utils/uuid';
-import { byRecent, isWaiting, titleOf, type Conversation } from '../domain/agent-conversation';
-import { answerMetadata } from '../domain/answer-metadata';
-import type { ChatMessage } from '../domain/chat-message';
-import type { AgentProfile } from '../domain/agent-directory';
-import { NO_MODELS, type ModelListing } from '../domain/model-catalog';
+import { AccessStore } from '@shell/application/access.store';
 import {
-  APPROVE_REPLY,
-  AWAITING_APPROVAL,
-  DROP_REPLY,
-  pendingPlan,
-  withoutApprovalPrompt,
-} from '../domain/pending-plan';
-import type { StreamEvent } from '../domain/stream-event';
+  byRecent,
+  isWaiting,
+  replayed,
+  summarized,
+  titleOf,
+  type Conversation,
+  type ConversationSummary,
+} from '../domain/agent-conversation';
+import { SUPERVISOR, type AgentProfile } from '../domain/agent-directory';
+import type { ChatMessage } from '../domain/chat-message';
+import { NO_MODELS, type ModelListing } from '../domain/model-catalog';
+import { APPROVE_REPLY, DROP_REPLY, pendingPlan } from '../domain/pending-plan';
+import { applyStreamEvent, endStream } from '../domain/stream-reducer';
 import { AgentApiService } from '../infrastructure/api/agent-api.service';
 import { AgentDirectoryService } from '../infrastructure/api/agent-directory.service';
 import { AgentModelsService } from '../infrastructure/api/agent-models.service';
-import { AgentPreferencesStorage } from '../infrastructure/storage/agent-preferences.storage';
-import { ConversationStorage } from '../infrastructure/storage/conversation.storage';
+import { ConversationApiService } from '../infrastructure/api/conversation-api.service';
 
 @Injectable({ providedIn: 'root' })
 export class AgentStore {
   private readonly api = inject(AgentApiService);
+  private readonly conversationApi = inject(ConversationApiService);
   private readonly modelCatalog = inject(AgentModelsService);
   private readonly directoryService = inject(AgentDirectoryService);
-  private readonly preferences = inject(AgentPreferencesStorage);
-  private readonly conversationStorage = inject(ConversationStorage);
-  private readonly saved = this.preferences.read();
-  private readonly all = signal<Conversation[]>(this.conversationStorage.read());
-  private readonly latest = byRecent(this.all())[0];
+  private readonly access = inject(AccessStore);
+  private readonly preferences = inject(PreferencesStore);
+  private readonly saved = this.preferences.preferences();
+  private readonly all = signal<Conversation[]>([]);
 
   readonly agents = signal<AgentProfile[]>([]);
   readonly agentsError = signal<string | null>(null);
-  readonly agentName = signal(this.latest?.agent ?? this.saved.agentName);
+  readonly agentName = signal(this.saved.assistantAgent ?? SUPERVISOR);
   readonly agent = computed(() => this.agents().find((agent) => agent.name === this.agentName()));
   readonly modelListing = signal<ModelListing>(NO_MODELS);
   readonly modelsError = signal<string | null>(null);
   readonly modelNames = computed(() => this.modelListing().models.map((model) => model.name));
   readonly pinnedSteps = computed(() => this.modelListing().pinnedSteps);
-  readonly modelName = signal(this.saved.modelName);
-  readonly sessionId = signal(this.latest?.id ?? newId());
+  readonly modelName = signal(this.saved.assistantModel ?? '');
+  readonly sessionId = signal(newId());
   readonly autoApprove = signal(this.saved.autoApprove);
   readonly draft = signal('');
   readonly isStreaming = signal(false);
@@ -75,24 +70,20 @@ export class AgentStore {
 
   constructor() {
     effect(() => {
-      this.preferences.write({
-        agentName: this.agentName(),
-        modelName: this.modelName(),
+      this.preferences.change({
+        assistantAgent: this.agentName(),
+        assistantModel: this.modelName() || null,
         autoApprove: this.autoApprove(),
       });
-    });
-
-    effect(() => {
-      if (this.isStreaming()) return;
-      this.conversationStorage.write(this.all());
     });
   }
 
   loadDirectory(): Promise<void> {
     this.directory ??= this.directoryService.list().then(
-      (agents) => {
+      async (agents) => {
         this.agents.set(agents);
         this.agentsError.set(null);
+        await this.loadConversations();
       },
       () => {
         this.directory = null;
@@ -100,6 +91,18 @@ export class AgentStore {
       },
     );
     return this.directory;
+  }
+
+  async loadConversations(): Promise<void> {
+    const agents = this.agents()
+      .map((agent) => agent.name)
+      .filter((name) => this.access.canUseAgent(name));
+    const listed = await Promise.allSettled(
+      agents.map((agent) => this.conversationApi.list(agent)),
+    );
+    listed.forEach((result, index) => {
+      if (result.status === 'fulfilled') this.listed(agents[index], result.value);
+    });
   }
 
   async loadAgents(): Promise<void> {
@@ -128,6 +131,7 @@ export class AgentStore {
       this.agentName.set(conversation.agent);
       await this.loadModels();
     }
+    if (!conversation.loaded) await this.loadMessages(conversation);
   }
 
   async openAgent(name: string): Promise<void> {
@@ -150,16 +154,19 @@ export class AgentStore {
     this.newConversation();
   }
 
-  deleteConversation(id: string): void {
+  async deleteConversation(id: string): Promise<void> {
+    const conversation = this.all().find((c) => c.id === id);
+    if (!conversation || this.isRunning(id)) return;
     if (id === this.sessionId()) this.newConversation();
-    this.all.update((all) => all.filter((conversation) => conversation.id !== id));
+    this.all.update((all) => all.filter((c) => c.id !== id));
+    await this.forget([conversation]);
   }
 
-  deleteAll(agents?: (agent: string) => boolean): void {
-    this.newConversation();
-    this.all.update((all) =>
-      agents ? all.filter((conversation) => !agents(conversation.agent)) : [],
-    );
+  async deleteAll(agents: (agent: string) => boolean = () => true): Promise<void> {
+    const removed = this.all().filter((c) => agents(c.agent) && !this.isRunning(c.id));
+    if (removed.some((c) => c.id === this.sessionId())) this.newConversation();
+    this.all.update((all) => all.filter((c) => !removed.includes(c)));
+    await this.forget(removed);
   }
 
   async ask(agent: string, text: string): Promise<void> {
@@ -210,6 +217,47 @@ export class AgentStore {
     this.abortController?.abort();
   }
 
+  private isRunning(id: string): boolean {
+    return this.isStreaming() && id === this.sessionId();
+  }
+
+  private listed(agent: string, summaries: readonly ConversationSummary[]): void {
+    this.all.update((all) => {
+      const kept = new Map(all.map((c) => [c.id, c]));
+      const fromServer = summaries.map((summary) => {
+        const local = kept.get(summary.id);
+        return local?.loaded ? local : summarized(summary);
+      });
+      const listedIds = new Set(summaries.map((summary) => summary.id));
+      const unsaved = all.filter(
+        (c) => c.agent === agent && !listedIds.has(c.id) && c.id === this.sessionId(),
+      );
+      return [...all.filter((c) => c.agent !== agent), ...fromServer, ...unsaved];
+    });
+  }
+
+  private async loadMessages(conversation: Conversation): Promise<void> {
+    try {
+      const exchanges = await this.conversationApi.read(conversation.agent, conversation.id);
+      this.replace(conversation.id, (current) => ({
+        ...current,
+        loaded: true,
+        messages: replayed(exchanges, newId),
+      }));
+    } catch (error) {
+      this.requestError.set((error as Error).message);
+    }
+  }
+
+  private async forget(conversations: readonly Conversation[]): Promise<void> {
+    const results = await Promise.allSettled(
+      conversations.map((c) => this.conversationApi.delete(c.agent, c.id)),
+    );
+    if (results.some((result) => result.status === 'rejected')) {
+      this.requestError.set("Couldn't delete every conversation: reload to see what is left.");
+    }
+  }
+
   private async dispatch(text: string): Promise<void> {
     this.requestError.set(null);
     const id = this.sessionId();
@@ -237,40 +285,16 @@ export class AgentStore {
       );
 
       for await (const event of events) {
-        switch (event.type) {
-          case 'token':
-            this.appendToAssistant(assistantId, event.content);
-            break;
-          case 'status':
-            this.setAssistantStatus(assistantId, event.content);
-            break;
-          case 'progress':
-            this.addAssistantProgress(assistantId, event.content);
-            break;
-          case 'final':
-            this.setAssistantContent(
-              assistantId,
-              event.metadata?.['outcome'] === AWAITING_APPROVAL
-                ? withoutApprovalPrompt(event.content)
-                : event.content,
-            );
-            this.setAssistantMetadata(assistantId, event.metadata);
-            this.setAssistantStatus(assistantId, undefined);
-            break;
-          case 'error':
-            this.setAssistantError(assistantId, event.content);
-            break;
-          case 'complete':
-            this.setAssistantStreaming(assistantId, false);
-            break;
-        }
+        this.updateMessage(assistantId, (message) => applyStreamEvent(message, event));
       }
     } catch (error) {
       const aborted = (error as Error).name === 'AbortError';
       if (!aborted) {
         this.requestError.set((error as Error).message);
       }
-      this.setAssistantStreaming(assistantId, false, aborted ? 'stopped' : 'answered');
+      this.updateMessage(assistantId, (message) =>
+        endStream(message, aborted ? 'stopped' : 'answered'),
+      );
     } finally {
       this.isStreaming.set(false);
       this.abortController = null;
@@ -286,57 +310,16 @@ export class AgentStore {
         agent: existing?.agent ?? agent,
         title: existing && existing.messages.length ? existing.title : titleOf(messages),
         updatedAt: Date.now(),
+        outcome: existing?.outcome ?? null,
+        loaded: true,
         messages,
       };
       return existing ? all.map((c) => (c.id === id ? next : c)) : [...all, next];
     });
   }
 
-  private appendToAssistant(id: string, chunk: string): void {
-    this.updateMessage(id, (message) => ({ ...message, content: message.content + chunk }));
-  }
-
-  private setAssistantContent(id: string, content: string): void {
-    this.updateMessage(id, (message) => ({ ...message, content }));
-  }
-
-  private setAssistantMetadata(id: string, raw: StreamEvent['metadata']): void {
-    this.updateMessage(id, (message) => ({ ...message, metadata: answerMetadata(raw) }));
-  }
-
-  private setAssistantStatus(id: string, status: string | undefined): void {
-    this.updateMessage(id, (message) => ({ ...message, status }));
-  }
-
-  private setAssistantError(id: string, error: string): void {
-    this.updateMessage(id, (message) => ({
-      ...message,
-      error,
-      status: undefined,
-      streaming: false,
-      progress: message.progress ? settle(message.progress, 'stopped') : undefined,
-    }));
-  }
-
-  private setAssistantStreaming(id: string, streaming: boolean, end: RunEnd = 'answered'): void {
-    this.updateMessage(id, (message) => ({
-      ...message,
-      streaming,
-      status: streaming ? message.status : undefined,
-      progress:
-        !streaming && message.progress && message.streaming
-          ? settle(message.progress, end)
-          : message.progress,
-    }));
-  }
-
-  private addAssistantProgress(id: string, content: string): void {
-    const event = parseProgress(content);
-    if (!event) return;
-    this.updateMessage(id, (message) => ({
-      ...message,
-      progress: applyProgress(message.progress ?? emptyProgress(), event),
-    }));
+  private replace(id: string, updater: (conversation: Conversation) => Conversation): void {
+    this.all.update((all) => all.map((c) => (c.id === id ? updater(c) : c)));
   }
 
   private updateMessage(id: string, updater: (message: ChatMessage) => ChatMessage): void {

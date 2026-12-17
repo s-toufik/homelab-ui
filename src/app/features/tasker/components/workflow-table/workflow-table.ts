@@ -19,8 +19,8 @@ export class WorkflowTable {
   readonly opened = output<WorkflowSummary>();
   readonly edit = output<WorkflowSummary>();
   readonly runNow = output<WorkflowSummary>();
-  readonly pause = output<WorkflowSummary>();
-  readonly resume = output<WorkflowSummary>();
+  readonly pauseWorkflow = output<WorkflowSummary>();
+  readonly resumeWorkflow = output<WorkflowSummary>();
   readonly archive = output<WorkflowSummary>();
   readonly remove = output<WorkflowSummary>();
 

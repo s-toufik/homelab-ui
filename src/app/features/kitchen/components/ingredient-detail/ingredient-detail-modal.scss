@@ -1,8 +1,3 @@
-// app-ingredient-detail-card (nested below) is styled with the atelier's --k-* tokens, which
-// only exist where kitchen-theme.scss's :host applies — not guaranteed here, since this modal
-// is also opened from the plain Ingredients list page. Re-declare just the ones it reads,
-// mapped to the same underlying tokens kitchen-theme.scss uses, without its layout/background
-// side effects (that stylesheet also sets display/background/font on :host).
 :host {
   --k-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --k-font-mono: 'JetBrains Mono', monospace;
@@ -28,7 +23,13 @@
   background: rgb(0 0 0 / 45%);
 }
 
+.ingredient-detail-modal-backdrop__dismiss {
+  position: absolute;
+  inset: 0;
+}
+
 .ingredient-detail-modal {
+  position: relative;
   width: 100%;
   max-width: 42rem;
   max-height: 90vh;

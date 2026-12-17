@@ -7,7 +7,6 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import type { SceneEvents } from './center-scene';
 
 export const TAU = Math.PI * 2;
-/* The longest step a frame may take, so a pause never makes a scene jump. */
 export const MAX_DT = 0.05;
 export const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
 export const hdr = (color: THREE.ColorRepresentation, k = 1): THREE.Color =>
@@ -31,7 +30,6 @@ export function gauss(): number {
 }
 
 let dot: THREE.Texture | null = null;
-/* A soft round light, shared by every glow in every scene. */
 export function softDot(): THREE.Texture {
   if (dot) return dot;
   const canvas = document.createElement('canvas');
@@ -142,7 +140,6 @@ export function sphereGrid(
   );
 }
 
-/* Fades everything under a root together, from each material's own opacity. */
 export function dimmer(root: THREE.Object3D): (level: number) => void {
   const items: { target: { value: number } | THREE.Material; base: number; uniform: boolean }[] =
     [];
@@ -180,7 +177,6 @@ export function disposeScene(root: THREE.Object3D): void {
   });
 }
 
-/* Glides an orbiting camera to a new viewpoint round a target that may move too, eased in and out. */
 export class Flyer {
   private flight: {
     from: THREE.Spherical;
@@ -237,7 +233,6 @@ export class Flyer {
   }
 }
 
-/* A glass name chip that follows a point in the scene. */
 export class Chip {
   readonly el: HTMLButtonElement;
   w = 0;
@@ -284,7 +279,6 @@ export class Chip {
   }
 }
 
-/* Name chips and the hairlines that tie them to their objects. */
 export class LabelLayer {
   readonly el: HTMLDivElement;
   private readonly lines: HTMLCanvasElement;
@@ -354,8 +348,6 @@ export class LabelLayer {
   }
 }
 
-/* Greedy placement: each label tries its spots in order and takes the first one nothing else holds. */
-/* Spots for a name round the point it labels: beside, above and below it, then the same farther out. */
 export function spotsAround(
   x: number,
   y: number,
@@ -376,8 +368,6 @@ export function spotsAround(
   return spots;
 }
 
-/* Spreads names stacked in a column so none overlap, each run of names centred on the rows it labels.
-   Rows are [wanted top, height] from top to bottom; returns each name's top. */
 export function spreadRows(
   rows: readonly (readonly [number, number])[],
   gap: number,
@@ -423,7 +413,6 @@ export function claimSpot(
 ): [number, number] | null {
   chip.measure();
   for (const [wantX, wantY] of spots) {
-    // A spot a little off the screen moves inside; one far off is skipped.
     const x = clamp(wantX, 6, width - 6 - chip.w);
     const y = clamp(wantY, 6, height - 6 - chip.h);
     if (Math.abs(x - wantX) > chip.w / 2 || Math.abs(y - wantY) > chip.h) continue;
@@ -456,7 +445,6 @@ export interface Hit {
   readonly point: THREE.Vector3;
 }
 
-/* What every 3D style shares: renderer and glow, an orbiting camera with flights, picking, labels and resizing. */
 export class SceneShell {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -541,7 +529,6 @@ export class SceneShell {
     return Math.min(this.width, this.height) < 700;
   }
 
-  /* Hover for mice; a click is a press that did not drag. Any press, drag or wheel counts as the viewer at work. */
   pointer(handlers: {
     hover(x: number | null, y: number | null): void;
     click(x: number, y: number): void;
@@ -588,7 +575,6 @@ export class SceneShell {
     });
   }
 
-  /* The nearest object under a point that stands for a part or a scope. */
   cast(x: number, y: number, objects: THREE.Object3D[]): Hit | null {
     this.ndc.set((x / this.width) * 2 - 1, -(y / this.height) * 2 + 1);
     this.ray.setFromCamera(this.ndc, this.camera);
@@ -619,7 +605,6 @@ export class SceneShell {
     return [((p.x + 1) / 2) * this.width, ((1 - p.y) / 2) * this.height];
   }
 
-  /* Moves the camera toward the point it looks at, within the scene's distances. */
   zoom(factor: number): void {
     const { camera, controls } = this;
     const offset = V().subVectors(camera.position, controls.target);
@@ -627,7 +612,6 @@ export class SceneShell {
     this.fly.to(controls.target.clone().add(offset), controls.target.clone(), 0.5);
   }
 
-  /* Turns the camera round the point it looks at, as dragging left and up would. */
   turn(left: number, up: number): void {
     const { camera, controls } = this;
     const view = new THREE.Spherical().setFromVector3(
@@ -646,7 +630,6 @@ export class SceneShell {
     );
   }
 
-  /* Runs the frame loop: camera flights, the idle spin, the scene's own frame, then the render. */
   start(frame: (dt: number, t: number) => void): void {
     this.renderer.setAnimationLoop(() => {
       const dt = Math.min(this.clock.getDelta(), MAX_DT);

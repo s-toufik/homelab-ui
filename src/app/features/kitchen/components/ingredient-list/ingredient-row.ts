@@ -23,7 +23,6 @@ export class IngredientRow {
 
   protected readonly search = inject(IngredientSearchStore);
   protected readonly units = UNITS;
-  /** The line names a store product rather than a CIQUAL food. */
   protected readonly fromStore = computed(() => barcodeOf(this.line().ingredientRefId) !== null);
   protected readonly showSuggestions = computed(
     () =>
@@ -54,13 +53,11 @@ export class IngredientRow {
     this.changed.emit({ quantity: next });
   }
 
-  /* A new unit brings a quantity that makes sense in it: 100 g becomes 0.1 kg, or 1 càc. */
   protected changeUnit(unit: Unit): void {
     const line = this.line();
     this.changed.emit({ unit, quantity: quantityInUnit(line.quantity, line.unit, unit, line) });
   }
 
-  /** What a line counted in spoons, pieces or volumes weighs, e.g. "9.3 g"; null for grams. */
   protected readonly weightHint = computed(() => {
     const line = this.line();
     if (line.unit === 'g' || line.unit === 'kg') return null;

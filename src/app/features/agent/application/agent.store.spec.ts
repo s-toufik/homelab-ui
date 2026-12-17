@@ -1,13 +1,37 @@
 import { TestBed } from '@angular/core/testing';
+import { OidcSession } from '@shared/infrastructure/oidc-session';
+import { preferencesFixture, type PreferencesFixture } from '@shared/testing/preferences.testing';
+import { provideSignedIn } from '@shared/testing/session.testing';
+import type { ConversationSummary, ReplayedExchange } from '../domain/agent-conversation';
 import type { AgentRequestBody } from '../domain/agent-request';
+import type { ModelListing } from '../domain/model-catalog';
 import type { StreamEvent } from '../domain/stream-event';
 import { AgentApiService } from '../infrastructure/api/agent-api.service';
-import { AgentModelsService } from '../infrastructure/api/agent-models.service';
-import { PREFERENCES_STORAGE } from '../infrastructure/storage/agent-preferences.storage';
-import { memoryStorage } from '../infrastructure/storage/memory-storage';
-import type { ModelListing } from '../domain/model-catalog';
 import { AgentDirectoryService } from '../infrastructure/api/agent-directory.service';
+import { AgentModelsService } from '../infrastructure/api/agent-models.service';
+import { ConversationApiService } from '../infrastructure/api/conversation-api.service';
 import { AgentStore } from './agent.store';
+
+class FakeConversations {
+  readonly deleted: string[] = [];
+
+  constructor(
+    private readonly summaries: Record<string, ConversationSummary[]> = {},
+    private readonly exchanges: Record<string, ReplayedExchange[]> = {},
+  ) {}
+
+  async list(agent: string): Promise<ConversationSummary[]> {
+    return this.summaries[agent] ?? [];
+  }
+
+  async read(_agent: string, id: string): Promise<ReplayedExchange[]> {
+    return this.exchanges[id] ?? [];
+  }
+
+  async delete(agent: string, id: string): Promise<void> {
+    this.deleted.push(`${agent}/${id}`);
+  }
+}
 
 function storeStreaming(
   events: StreamEvent[],
@@ -33,12 +57,18 @@ function storeStreaming(
 const event = (type: StreamEvent['type'], content = ''): StreamEvent => ({ type, content });
 
 describe('AgentStore', () => {
-  let storage: Storage;
+  let preferences: PreferencesFixture;
+  let conversations: FakeConversations;
 
   beforeEach(() => {
-    storage = memoryStorage();
+    preferences = preferencesFixture();
+    conversations = new FakeConversations();
     TestBed.configureTestingModule({
-      providers: [{ provide: PREFERENCES_STORAGE, useValue: storage }],
+      providers: [
+        provideSignedIn(),
+        ...preferences.providers,
+        { provide: ConversationApiService, useValue: conversations },
+      ],
     });
   });
 
@@ -194,30 +224,35 @@ describe('AgentStore', () => {
   });
 
   describe('preferences', () => {
-    it('restores the last model and auto-approve choice', () => {
-      storage.setItem(
-        'homelab-ui.agent.preferences',
-        JSON.stringify({ modelName: 'second', autoApprove: true }),
-      );
+    it('starts from the saved agent, model and auto-approve choice', () => {
+      const saved = preferencesFixture({
+        assistantAgent: 'kitchen',
+        assistantModel: 'second',
+        autoApprove: true,
+      });
+      TestBed.configureTestingModule({ providers: saved.providers });
 
       const store = TestBed.inject(AgentStore);
 
-      expect(store.modelName()).toBe('second');
-      expect(store.autoApprove()).toBe(true);
+      expect([store.agentName(), store.modelName(), store.autoApprove()]).toEqual([
+        'kitchen',
+        'second',
+        true,
+      ]);
     });
 
     it('saves a change as soon as it is made', () => {
       const store = TestBed.inject(AgentStore);
+      TestBed.tick();
 
       store.modelName.set('big-model');
       store.autoApprove.set(true);
       TestBed.tick();
 
-      expect(JSON.parse(storage.getItem('homelab-ui.agent.preferences')!)).toEqual({
-        agentName: 'supervisor',
-        modelName: 'big-model',
-        autoApprove: true,
-      });
+      expect(preferences.api.changes).toEqual([
+        { assistantAgent: 'supervisor' },
+        { assistantModel: 'big-model', autoApprove: true },
+      ]);
     });
   });
 
@@ -274,7 +309,9 @@ describe('AgentStore', () => {
     });
 
     it('falls back to the first agent when the saved one is gone', async () => {
-      storage.setItem('homelab-ui.agent.preferences', JSON.stringify({ agentName: 'kitchen' }));
+      TestBed.configureTestingModule({
+        providers: preferencesFixture({ assistantAgent: 'kitchen' }).providers,
+      });
       const store = storeWith(async () => agents);
 
       await store.loadAgents();
@@ -351,33 +388,83 @@ describe('AgentStore', () => {
       expect(new Set(sentBodies.map((body) => body.request_id)).size).toBe(1);
     });
 
-    it('remembers the conversations after a reload', async () => {
-      const { store } = withAnswer(event('final', 'Lisbon.'));
-      store.newConversation('travel');
-      store.draft.set('where?');
-      await store.send();
-      TestBed.flushEffects();
+    it('lists the conversations kept by each agent the person may use', async () => {
+      const listed = new FakeConversations({
+        kitchen: [summary('k1', 'kitchen', 'soup?', 'awaiting_approval')],
+        coding: [summary('c1', 'coding', 'fix it', null)],
+      });
+      const store = signedInWith(['agent:kitchen'], listed);
 
-      const saved = JSON.parse(storage.getItem('homelab-ui.agent.conversations')!);
-      expect(saved.map((c: { agent: string; title: string }) => [c.agent, c.title])).toEqual([
-        ['travel', 'where?'],
-      ]);
+      await store.loadDirectory();
+
+      expect(store.conversations().map((c) => [c.agent, c.title])).toEqual([['kitchen', 'soup?']]);
+      expect(store.waiting().map((c) => c.id)).toEqual(['k1']);
     });
 
-    it('reads conversations saved in the older one-per-agent format', () => {
-      storage.setItem(
-        'homelab-ui.agent.conversations',
-        JSON.stringify({
-          kitchen: { sessionId: 's1', messages: [{ id: 'u', role: 'user', content: 'soup?' }] },
-        }),
+    it('replays a kept conversation when it is opened', async () => {
+      const listed = new FakeConversations(
+        { kitchen: [summary('k1', 'kitchen', 'soup?', 'answered')] },
+        {
+          k1: [
+            {
+              request: 'soup?',
+              stopped: false,
+              events: [
+                event('progress', '{"kind":"agent","path":[],"name":"chef","state":"working"}'),
+                { type: 'final', content: 'Leek soup.', metadata: { outcome: 'answered' } },
+              ],
+            },
+            { request: 'and dessert?', stopped: true, events: [] },
+          ],
+        },
       );
-      const store = TestBed.inject(AgentStore);
-      expect(store.conversations().map((c) => [c.id, c.agent, c.title])).toEqual([
-        ['s1', 'kitchen', 'soup?'],
+      const store = signedInWith(['agent:kitchen'], listed);
+      await store.loadDirectory();
+
+      await store.openConversation('k1');
+
+      expect(store.agentName()).toBe('kitchen');
+      const messages = store.messages();
+      expect(messages.map((m) => [m.role, m.content, m.streaming])).toEqual([
+        ['user', 'soup?', false],
+        ['assistant', 'Leek soup.', false],
+        ['user', 'and dessert?', false],
+        ['assistant', '', false],
       ]);
-      expect(store.sessionId()).toBe('s1');
+      expect(messages[1].metadata).toEqual({ outcome: 'answered' });
+      expect(messages[1].progress?.agents[0].state).toBe('answered');
     });
   });
+
+  function summary(
+    id: string,
+    agent: string,
+    title: string,
+    outcome: string | null,
+  ): ConversationSummary {
+    return { id, agent, title, updatedAt: 1, outcome };
+  }
+
+  function signedInWith(roles: string[], listed: FakeConversations): AgentStore {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ConversationApiService, useValue: listed },
+        {
+          provide: AgentDirectoryService,
+          useValue: {
+            list: async () =>
+              ['supervisor', 'kitchen', 'coding'].map((name) => ({
+                name,
+                description: name,
+                skills: [],
+              })),
+          },
+        },
+      ],
+    });
+    TestBed.inject(OidcSession).roles.set(roles);
+    return TestBed.inject(AgentStore);
+  }
 
   describe('deleting', () => {
     it('deletes one conversation, or all of them', async () => {
@@ -391,12 +478,16 @@ describe('AgentStore', () => {
       store.draft.set('Lisbon?');
       await store.send();
 
-      store.deleteConversation(kitchen);
+      await store.deleteConversation(kitchen);
       expect(store.conversations().map((c) => c.agent)).toEqual(['travel']);
 
-      store.deleteAll();
+      await store.deleteAll();
       expect(store.conversations()).toEqual([]);
       expect(store.messages()).toEqual([]);
+      expect(conversations.deleted).toEqual([
+        `kitchen/${kitchen}`,
+        expect.stringMatching(/^travel\//),
+      ]);
     });
 
     it('keeps the conversations of the agents a person cannot use when they delete all', async () => {
@@ -407,7 +498,7 @@ describe('AgentStore', () => {
         store.draft.set('hi');
         await store.send();
       }
-      store.deleteAll((agent) => agent === 'kitchen');
+      await store.deleteAll((agent) => agent === 'kitchen');
       expect(store.conversations().map((c) => c.agent)).toEqual(['coding']);
     });
   });

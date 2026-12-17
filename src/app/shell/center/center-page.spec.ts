@@ -1,11 +1,9 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { memoryStorage } from '@features/agent/infrastructure/storage/memory-storage';
-import { API_ROUTING } from '@shared/infrastructure/homelab-server';
+import { preferencesFixture } from '@shared/testing/preferences.testing';
+import { provideSignedIn } from '@shared/testing/session.testing';
 import { provideHomelabFeature } from '../application/homelab-features';
 import type { HomelabFeature } from '../domain/homelab-feature';
-import { CENTER_STYLE_STORAGE_KEY } from '../infrastructure/center-style.storage';
-import { THEME_PREFERENCES_STORAGE } from '../infrastructure/theme-preferences.storage';
 import { CenterPage } from './center-page';
 import {
   CENTER_SCENES,
@@ -54,8 +52,7 @@ class FakeScene implements CenterScene {
 }
 
 async function render(style: string, loader?: () => Promise<MountScene>) {
-  const storage = memoryStorage();
-  storage.setItem(CENTER_STYLE_STORAGE_KEY, style);
+  const preferences = preferencesFixture({ centerStyle: style });
   const scene = new FakeScene();
   const mounted: { scopes: readonly SceneScope[]; events: SceneEvents }[] = [];
   const mount: MountScene = (_host, scopes, events) => {
@@ -66,8 +63,8 @@ async function render(style: string, loader?: () => Promise<MountScene>) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      { provide: API_ROUTING, useValue: 'gateway' },
-      { provide: THEME_PREFERENCES_STORAGE, useValue: storage },
+      provideSignedIn(),
+      ...preferences.providers,
       {
         provide: CENTER_SCENES,
         useValue: { ferrofluid: load, atlas: load, starmap: load, contour: load },

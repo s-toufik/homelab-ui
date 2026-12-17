@@ -4,8 +4,6 @@ import type { HomelabFeature } from '../domain/homelab-feature';
 import { AccessStore } from './access.store';
 import { APP_SOURCES } from './app-sources';
 
-const PERSONAL = new Set(['account']);
-
 export function featureApp(feature: HomelabFeature): HomelabApp {
   return {
     id: feature.id,
@@ -33,12 +31,7 @@ export class AppsStore {
       .filter((app) => app.kind === 'agent' && this.access.canUse(app)),
   );
 
-  readonly pages = computed(() =>
-    this.access
-      .features()
-      .filter((feature) => !PERSONAL.has(feature.id))
-      .map(featureApp),
-  );
+  readonly pages = computed(() => this.access.features().map(featureApp));
 
   readonly all = computed<readonly HomelabApp[]>(() => [...this.agents(), ...this.pages()]);
 

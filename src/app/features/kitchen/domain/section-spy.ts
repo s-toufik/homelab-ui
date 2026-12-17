@@ -1,14 +1,8 @@
 export interface SectionPosition {
   readonly id: string;
-  /** Distance in px from the top of the viewport to the top of the section. */
   readonly top: number;
 }
 
-/**
- * The section a reader is looking at: the lowest one whose top has scrolled past `line`
- * (the bottom edge of the sticky header). Once the page can't scroll further, the last section
- * wins, so a short final section still lights up its tab.
- */
 export function activeSection(
   sections: readonly SectionPosition[],
   line: number,

@@ -1,11 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import {
-  GatewayApi,
-  GatewayApiError,
-  type GatewayRequest,
-} from '@shared/infrastructure/gateway-api';
-import { HomelabServer } from '@shared/infrastructure/homelab-server';
-import TASKER_SERVICE from '../tasker-service.json';
+  HomelabApi,
+  HomelabApiError,
+  type HomelabRequest,
+} from '@shared/infrastructure/homelab-api';
+import { SessionExpiredError } from '@shared/infrastructure/oidc-session';
+import { TASKER_PATH } from '../tasker-path';
 
 const VERSION = '/v1';
 
@@ -13,8 +13,7 @@ export type QueryValue = string | number | null | undefined;
 
 @Injectable({ providedIn: 'root' })
 export class TaskerApi {
-  private readonly server = inject(HomelabServer);
-  private readonly gateway = inject(GatewayApi);
+  private readonly api = inject(HomelabApi);
 
   get<T>(path: string, query: Readonly<Record<string, QueryValue>> = {}): Promise<T> {
     return this.call<T>(`${path}${queryString(query)}`);
@@ -32,15 +31,12 @@ export class TaskerApi {
     await this.call<void>(path, { method: 'DELETE' });
   }
 
-  private async call<T>(path: string, request: GatewayRequest = {}): Promise<T> {
+  private async call<T>(path: string, request: HomelabRequest = {}): Promise<T> {
     try {
-      return await this.gateway.json<T>(
-        this.server.api(TASKER_SERVICE, `${VERSION}${path}`),
-        request,
-      );
+      return await this.api.json<T>(`${TASKER_PATH}${VERSION}${path}`, request);
     } catch (error) {
-      if (error instanceof GatewayApiError) throw error;
-      throw new Error(`Can't reach tasker-service at ${this.server.api(TASKER_SERVICE)}`);
+      if (error instanceof HomelabApiError || error instanceof SessionExpiredError) throw error;
+      throw new Error(`Can't reach tasker-service at ${TASKER_PATH}`, { cause: error });
     }
   }
 }

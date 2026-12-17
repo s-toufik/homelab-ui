@@ -4,7 +4,6 @@ import { IngredientRepository } from '../infrastructure/api/ingredient.repositor
 
 const DEBOUNCE_MS = 250;
 const MIN_QUERY_LENGTH = 2;
-/* Store products, hundreds of thousands of them, need three letters to use their search index. */
 const PRODUCT_DEBOUNCE_MS = 300;
 const MIN_PRODUCT_QUERY_LENGTH = 3;
 
@@ -19,7 +18,6 @@ export class IngredientSearchStore {
   readonly query = signal('');
   readonly results = signal<readonly Ingredient[]>([]);
   readonly searching = signal(false);
-  /** Store products matching the query, shown after the catalog's foods. */
   readonly products = signal<readonly Ingredient[]>([]);
   readonly productStatus = signal<ProductStatus>('idle');
 

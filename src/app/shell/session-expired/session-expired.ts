@@ -1,5 +1,5 @@
-import { Component, inject } from '@angular/core';
-import { GatewaySession } from '@shared/infrastructure/gateway-session';
+import { Component, ElementRef, effect, inject, viewChild } from '@angular/core';
+import { OidcSession } from '@shared/infrastructure/oidc-session';
 import { ScrollLockDirective } from '@shared/ui/scroll-lock/scroll-lock.directive';
 
 @Component({
@@ -9,5 +9,10 @@ import { ScrollLockDirective } from '@shared/ui/scroll-lock/scroll-lock.directiv
   styleUrl: './session-expired.scss',
 })
 export class SessionExpired {
-  protected readonly session = inject(GatewaySession);
+  protected readonly session = inject(OidcSession);
+  private readonly action = viewChild<ElementRef<HTMLButtonElement>>('action');
+
+  constructor() {
+    effect(() => this.action()?.nativeElement.focus());
+  }
 }

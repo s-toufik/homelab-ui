@@ -137,64 +137,10 @@
   }
 }
 
-.settings-modal__row--stacked {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.4rem;
-}
-
 .settings-modal__value {
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 0.82rem;
-}
-
-.settings-modal__input {
-  width: 100%;
-  min-width: 0;
-  padding: 0.4rem 0.55rem;
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-raised);
-  color: var(--text);
-  font: inherit;
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-
-  &::placeholder {
-    color: var(--text-muted);
-  }
-
-  &:focus-visible {
-    outline: none;
-    border-color: var(--accent);
-  }
-}
-
-.settings-modal__service {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.settings-modal__input--port {
-  flex: 0 0 5rem;
-}
-
-.settings-modal__input--subpath {
-  flex: 1;
-}
-
-.settings-modal__hint {
-  margin: 0 0 1rem;
-  padding-inline: 0.1rem;
-  font-size: 0.78rem;
-  line-height: 1.45;
-  color: var(--text-muted);
-}
-
-.settings-modal__actions {
-  display: flex;
-  gap: 0.5rem;
 }
 
 .settings-modal__action {
@@ -215,17 +161,6 @@
   &:disabled {
     opacity: 0.5;
     cursor: default;
-  }
-}
-
-.settings-modal__action--muted {
-  background: transparent;
-  border-color: var(--border);
-  color: var(--text-muted);
-
-  &:hover {
-    background: var(--surface-hover);
-    color: var(--text);
   }
 }
 

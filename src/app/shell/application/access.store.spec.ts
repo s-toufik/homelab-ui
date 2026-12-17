@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree, provideRouter, type Route, type UrlSegment } from '@angular/router';
-import { GatewaySession } from '@shared/infrastructure/gateway-session';
-import { API_ROUTING } from '@shared/infrastructure/homelab-server';
+import { OidcSession } from '@shared/infrastructure/oidc-session';
+import { provideSignedIn } from '@shared/testing/session.testing';
 import type { HomelabFeature } from '../domain/homelab-feature';
 import { requireAccess, requireAdmin } from './access.guard';
 import { AccessStore } from './access.store';
@@ -21,19 +21,21 @@ function feature(id: string, extra: Partial<HomelabFeature> = {}): HomelabFeatur
   };
 }
 
-function setup(groups: string[]) {
+function setup(roles: string[], groups: string[] = []) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      { provide: API_ROUTING, useValue: 'gateway' },
+      provideSignedIn(),
       provideHomelabFeature(() => feature('tasker', { access: 'app:tasker' })),
       provideHomelabFeature(() => feature('metrics', { access: 'page:metrics' })),
-      provideHomelabFeature(() => feature('kubernetes', { adminOnly: true })),
-      provideHomelabFeature(() => feature('account')),
+      provideHomelabFeature(() => feature('admin-board', { adminOnly: true })),
+      provideHomelabFeature(() => feature('today')),
       provideHomelabFeature(() => feature('agent', { listed: false })),
     ],
   });
-  TestBed.inject(GatewaySession).groups.set(groups);
+  const session = TestBed.inject(OidcSession);
+  session.roles.set(roles);
+  session.groups.set(groups);
   return TestBed.inject(AccessStore);
 }
 
@@ -47,31 +49,31 @@ function run(guard: ReturnType<typeof requireAccess>, path = ''): unknown {
 
 describe('AccessStore', () => {
   it('shows a person only the pages they were given, plus the ones everyone has', () => {
-    const access = setup(['role:app:tasker', 'role:agent:kitchen']);
-    expect(access.features().map((f) => f.id)).toEqual(['tasker', 'account']);
+    const access = setup(['app:tasker', 'agent:kitchen']);
+    expect(access.features().map((f) => f.id)).toEqual(['tasker', 'today']);
     expect([access.canUseAgent('kitchen'), access.canUseAgent('travel')]).toEqual([true, false]);
   });
 
   it('gives an admin every page, admin-only ones included', () => {
-    const access = setup(['role:admin']);
+    const access = setup([], ['homelab-admins']);
     expect(access.features().map((f) => f.id)).toEqual([
       'tasker',
       'metrics',
-      'kubernetes',
-      'account',
+      'admin-board',
+      'today',
     ]);
     expect(access.canUseAgent('travel')).toBe(true);
   });
 
   it('never lets a non-admin into an admin-only page, whatever roles they have', () => {
-    const access = setup(['role:page:metrics']);
+    const access = setup(['page:metrics']);
     expect(access.canUse({ adminOnly: true, access: 'page:metrics' })).toBe(false);
   });
 });
 
 describe('access guards', () => {
   it('sends a person home from a page they were not given', () => {
-    setup(['role:agent:kitchen']);
+    setup(['agent:kitchen']);
     const home = TestBed.inject(Router).createUrlTree(['/']);
     expect(run(requireAccess('page:metrics'))).toEqual(home);
     expect(run(requireAdmin)).toBeInstanceOf(UrlTree);

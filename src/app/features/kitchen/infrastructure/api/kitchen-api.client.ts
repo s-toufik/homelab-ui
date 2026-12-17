@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { HomelabServer } from '@shared/infrastructure/homelab-server';
-import KITCHEN from '../kitchen.json';
+import { HomelabApi, HomelabApiError } from '@shared/infrastructure/homelab-api';
+import { SessionExpiredError } from '@shared/infrastructure/oidc-session';
+import { KITCHEN_PATH } from '../kitchen-path';
 
 const TIMEOUT_MS = 6000;
 
@@ -9,58 +10,41 @@ export class NotFoundError extends Error {}
 
 @Injectable({ providedIn: 'root' })
 export class KitchenApiClient {
-  private readonly server = inject(HomelabServer);
+  private readonly api = inject(HomelabApi);
 
   async get<T>(path: string): Promise<T> {
-    return this.request<T>(path);
+    return this.request<T>(path, 'GET');
   }
 
   async post<T>(path: string, body: unknown): Promise<T> {
-    return this.request<T>(path, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Homelab-Request': '1' },
-      body: JSON.stringify(body),
-    });
+    return this.request<T>(path, 'POST', body);
   }
 
   async delete<T>(path: string): Promise<T> {
-    return this.request<T>(path, {
-      method: 'DELETE',
-      headers: { 'X-Homelab-Request': '1' },
-    });
+    return this.request<T>(path, 'DELETE');
   }
 
-  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    let response: Response;
+  private async request<T>(
+    path: string,
+    method: 'GET' | 'POST' | 'DELETE',
+    body?: unknown,
+  ): Promise<T> {
     try {
-      response = await fetch(this.server.api(KITCHEN, path), {
-        ...init,
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+      return await this.api.json<T>(`${KITCHEN_PATH}${path}`, {
+        method,
+        body,
+        timeoutMs: TIMEOUT_MS,
       });
-    } catch {
-      throw new Error(`Can't reach the kitchen service at ${this.server.api(KITCHEN)}`);
+    } catch (error) {
+      if (error instanceof HomelabApiError) throw kitchenError(error);
+      if (error instanceof SessionExpiredError) throw error;
+      throw new Error(`Can't reach the kitchen service at ${KITCHEN_PATH}`, { cause: error });
     }
-
-    if (response.status === 404) {
-      throw new NotFoundError(await detail(response, 'Not found'));
-    }
-    if (response.status === 409) {
-      throw new StaleVersionError(await detail(response, 'Someone saved a newer version'));
-    }
-    if (!response.ok) {
-      throw new Error(await detail(response, `The kitchen service answered ${response.status}`));
-    }
-
-    const text = await response.text();
-    return (text ? JSON.parse(text) : undefined) as T;
   }
 }
 
-async function detail(response: Response, fallback: string): Promise<string> {
-  return response
-    .json()
-    .then((body: { detail?: unknown }) =>
-      typeof body?.detail === 'string' ? body.detail : fallback,
-    )
-    .catch(() => fallback);
+function kitchenError(error: HomelabApiError): Error {
+  if (error.status === 404) return new NotFoundError(error.message);
+  if (error.status === 409) return new StaleVersionError(error.message);
+  return error;
 }

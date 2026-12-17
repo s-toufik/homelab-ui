@@ -1,7 +1,6 @@
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { GatewaySession } from '@shared/infrastructure/gateway-session';
-import { AccessStore } from '../application/access.store';
+import { OidcSession } from '@shared/infrastructure/oidc-session';
 import { ASSISTANT_PANEL } from '../application/assistant-panel';
 import { AppsStore } from '../application/apps.store';
 import { CommandPaletteStore } from '../application/commands';
@@ -20,8 +19,7 @@ import { FeatureIcon } from '../feature-icon/feature-icon';
 export class Sidebar {
   protected readonly ui = inject(LayoutStore);
   protected readonly nav = inject(NavigationStore);
-  protected readonly access = inject(AccessStore);
-  protected readonly session = inject(GatewaySession);
+  protected readonly session = inject(OidcSession);
   protected readonly palette = inject(CommandPaletteStore);
   private readonly assistant = inject(ASSISTANT_PANEL, { optional: true });
   protected readonly icons = SHELL_ICONS;

@@ -1,12 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { memoryStorage } from '@features/agent/infrastructure/storage/memory-storage';
 import { SpriteSheets } from '@features/agent/infrastructure/sprites/sprite-sheets';
-import { API_ROUTING } from '@shared/infrastructure/homelab-server';
-import { CENTER_ACCOUNT } from '../application/center-account';
+import { preferencesFixture } from '@shared/testing/preferences.testing';
+import { provideSignedIn } from '@shared/testing/session.testing';
 import { CenterStyleStore } from '../application/center-style.store';
-import { CENTER_STYLE_STORAGE_KEY } from '../infrastructure/center-style.storage';
-import { THEME_PREFERENCES_STORAGE } from '../infrastructure/theme-preferences.storage';
 import { Appearance } from './appearance';
 
 describe('Appearance', () => {
@@ -21,23 +18,18 @@ describe('Appearance', () => {
   });
 
   function render() {
-    const storage = memoryStorage();
-    const saved: string[] = [];
+    const preferences = preferencesFixture();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: API_ROUTING, useValue: 'gateway' },
-        { provide: THEME_PREFERENCES_STORAGE, useValue: storage },
+        provideSignedIn(),
+        ...preferences.providers,
         { provide: SpriteSheets, useValue: { load: async () => null } },
-        {
-          provide: CENTER_ACCOUNT,
-          useValue: { read: async () => null, write: async (style: string) => saved.push(style) },
-        },
       ],
     });
     const fixture = TestBed.createComponent(Appearance);
     fixture.detectChanges();
-    return { fixture, storage, saved };
+    return { fixture, api: preferences.api };
   }
 
   function centerStyles(element: HTMLElement): HTMLButtonElement[] {
@@ -66,15 +58,14 @@ describe('Appearance', () => {
     ]);
   });
 
-  it('keeps the Center style picked, here and in the account', () => {
-    const { fixture, storage, saved } = render();
+  it('saves the Center style picked', () => {
+    const { fixture, api } = render();
 
     centerStyles(fixture.nativeElement)[2].click();
     fixture.detectChanges();
 
     expect(TestBed.inject(CenterStyleStore).style()).toBe('atlas');
     expect(centerStyles(fixture.nativeElement)[2].getAttribute('aria-checked')).toBe('true');
-    expect(storage.getItem(CENTER_STYLE_STORAGE_KEY)).toBe('atlas');
-    expect(saved).toEqual(['atlas']);
+    expect(api.changes).toEqual([{ centerStyle: 'atlas' }]);
   });
 });

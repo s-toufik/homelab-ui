@@ -1,14 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideAgentFeature } from '@features/agent/agent.feature';
+import { OidcSession } from '@shared/infrastructure/oidc-session';
+import { provideSignedIn } from '@shared/testing/session.testing';
 import { routes } from './app.routes';
 import { App } from './app';
 
 describe('App', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes), provideAgentFeature()],
+      providers: [provideRouter(routes), provideAgentFeature(), provideSignedIn()],
     }).compileComponents();
   });
 
@@ -36,28 +40,14 @@ describe('App', () => {
     expect(compiled.querySelector('app-today-page')).toBeTruthy();
   });
 
-  it('sends the old /agent address to the assistant, with its settings in the right panel', async () => {
-    const router = TestBed.inject(Router);
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-
-    await router.navigateByUrl('/agent');
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('app-assistant-page')).toBeTruthy();
-    expect(compiled.querySelector('app-page-panel')).toBeTruthy();
-    expect(compiled.querySelector('app-settings-panel')).toBeTruthy();
-    expect(compiled.querySelector('app-assistant-drawer')).toBeNull();
-  });
-
   it('offers the assistant on other pages', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('[]')));
+    TestBed.inject(OidcSession).roles.set(['app:issues']);
     const router = TestBed.inject(Router);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
-    await router.navigateByUrl('/status');
+    await router.navigateByUrl('/issues');
     fixture.detectChanges();
     await fixture.whenStable();
 

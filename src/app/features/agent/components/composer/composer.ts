@@ -14,7 +14,7 @@ export class Composer {
   readonly compact = input(false);
   readonly placeholder = input('Ask anything');
   readonly send = output<void>();
-  readonly cancel = output<void>();
+  readonly cancelAnswer = output<void>();
 
   private readonly textarea = viewChild<ElementRef<HTMLTextAreaElement>>('textarea');
 

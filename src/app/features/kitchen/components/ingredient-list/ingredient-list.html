@@ -36,8 +36,15 @@
 </section>
 
 @if (editingLine(); as line) {
-  <div class="ingredient-modal-backdrop" appScrollLock (click)="closeMacroModal()">
-    <div class="ingredient-modal" (click)="$event.stopPropagation()">
+  <div class="ingredient-modal-backdrop" appScrollLock>
+    <button
+      type="button"
+      tabindex="-1"
+      aria-label="Close"
+      class="hl-dismiss ingredient-modal-backdrop__dismiss"
+      (click)="closeMacroModal()"
+    ></button>
+    <div class="ingredient-modal">
       <div class="ingredient-modal__head">
         <div>
           <h3>Ingredient nutrition (per 100g)</h3>

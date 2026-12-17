@@ -38,12 +38,7 @@ export function displayName(username: string | undefined): string {
 
 export interface BriefingFacts {
   readonly waiting: readonly { agent: string }[];
-  readonly homelab: {
-    readonly online: number;
-    readonly total: number;
-    readonly alerts: number;
-    readonly warnings: readonly string[];
-  } | null;
+  readonly apps: { readonly online: number; readonly total: number } | null;
 }
 
 export function briefing(facts: BriefingFacts): string[] {
@@ -52,24 +47,13 @@ export function briefing(facts: BriefingFacts): string[] {
   if (waiting.length === 1) sentences.push(`${waiting[0].agent} has a plan waiting for you.`);
   else if (waiting.length > 1) sentences.push(`${waiting.length} plans are waiting for you.`);
 
-  const homelab = facts.homelab;
-  if (homelab) {
-    const healthy =
-      homelab.alerts === 0 && homelab.warnings.length === 0 && homelab.online === homelab.total;
-    if (healthy && homelab.total)
-      sentences.push(
-        `The homelab is healthy: all ${homelab.total} apps answer and no alert is firing.`,
-      );
-    else if (homelab.total) {
-      const parts = [`${homelab.online} of ${homelab.total} apps answer`];
-      if (homelab.alerts)
-        parts.push(`${homelab.alerts} alert${homelab.alerts === 1 ? ' is' : 's are'} firing`);
-      sentences.push(`${parts.join(' and ')}.`);
-    }
-    if (homelab.warnings.length)
-      sentences.push(
-        `One thing to look at: ${homelab.warnings[0].charAt(0).toLowerCase()}${homelab.warnings[0].slice(1)}.`,
-      );
+  const apps = facts.apps;
+  if (apps?.total) {
+    sentences.push(
+      apps.online === apps.total
+        ? `All ${apps.total} apps answer.`
+        : `${apps.online} of ${apps.total} apps answer.`,
+    );
   }
   if (!sentences.length)
     sentences.push('Nothing is waiting for you. Ask anything with the field above.');

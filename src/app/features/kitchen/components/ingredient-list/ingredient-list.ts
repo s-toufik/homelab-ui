@@ -9,7 +9,6 @@ import { IngredientRepository } from '../../infrastructure/api/ingredient.reposi
 
 const SPOON_ML = 15;
 
-/* A weight typed in the editor: none keeps the line's, and the generic one on a line without its own stays unset. */
 function weightFrom(
   typed: number,
   current: number | undefined,
@@ -53,7 +52,6 @@ export class IngredientList {
   protected readonly modalProtein = signal(0);
   protected readonly modalCarb = signal(0);
   protected readonly modalFat = signal(0);
-  /** The line's weights as a cook reads them: one piece, and one càs, in grams. */
   protected readonly modalPiece = signal(DEFAULT_GRAMS_PER_PIECE);
   protected readonly modalSpoon = signal(SPOON_ML * DEFAULT_DENSITY);
 

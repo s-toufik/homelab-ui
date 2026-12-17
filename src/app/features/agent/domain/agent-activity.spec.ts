@@ -1,51 +1,26 @@
 import {
-  activeByAgent,
-  delegationsFrom,
   delegationsInProgress,
+  mergedDelegations,
   moodOf,
   phraseOf,
+  reportedDelegations,
 } from './agent-activity';
 import { applyProgress, emptyProgress } from './agent-progress';
 
 describe('agent activity', () => {
-  it('works while this browser streams or the server is busy, then waits, then rests', () => {
-    const base = { localPhase: null, serverActive: 0, waitingPlans: 0 };
+  it('works while a turn runs or a task is handed to it, then waits, then rests', () => {
+    const base = { localPhase: null, turns: 0, delegated: 0, waitingPlans: 0 };
     expect(moodOf(base)).toBe('idle');
+    expect(moodOf({ ...base, turns: 1 })).toBe('working');
     expect(moodOf({ ...base, localPhase: 'thinking' })).toBe('working');
-    expect(moodOf({ ...base, serverActive: 1, waitingPlans: 2 })).toBe('working');
+    expect(moodOf({ ...base, delegated: 1, waitingPlans: 2 })).toBe('working');
     expect(moodOf({ ...base, waitingPlans: 1 })).toBe('waiting');
-    expect(moodOf({ ...base, localPhase: 'error', serverActive: 3 })).toBe('trouble');
-  });
-
-  it('reads busy agents from the OpenTelemetry service name', () => {
-    expect(
-      activeByAgent([
-        { labels: { job: 'agent-kitchen' }, value: 1 },
-        { labels: { job: 'homelab/agent-kitchen' }, value: 1 },
-        { labels: { service_name: 'agent-travel' }, value: 0 },
-        { labels: { job: 'caddy' }, value: 4 },
-      ]),
-    ).toEqual({ kitchen: 2, travel: 0 });
+    expect(moodOf({ ...base, localPhase: 'error', delegated: 3 })).toBe('trouble');
   });
 
   it('describes each agent in its own words', () => {
     expect(phraseOf('kitchen', 'working')).toBe('Cooking up an answer');
     expect(phraseOf('unknown', 'idle')).toBe('Resting');
-  });
-
-  it('reads which agent hands a task to which from the delegations metric', () => {
-    expect(
-      delegationsFrom([
-        { labels: { job: 'agent-supervisor', peer: 'observation' }, value: 1 },
-        { labels: { job: 'homelab/agent-supervisor', peer: 'observation' }, value: 1 },
-        { labels: { job: 'agent-supervisor', peer: 'security' }, value: 0 },
-        { labels: { job: 'agent-analysis', peer: 'coding' }, value: 2 },
-        { labels: { job: 'caddy' }, value: 1 },
-      ]),
-    ).toEqual([
-      { from: 'supervisor', to: 'observation' },
-      { from: 'analysis', to: 'coding' },
-    ]);
   });
 
   it('reads which agents this browser’s answer is waiting on', () => {
@@ -58,5 +33,32 @@ describe('agent activity', () => {
       { from: 'supervisor', to: 'observation' },
     ]);
     expect(delegationsInProgress(null, progress)).toEqual([]);
+  });
+
+  it('turns what each agent reports into one delegation per task', () => {
+    const reported = reportedDelegations(
+      new Map([
+        ['supervisor', { turns: 1, delegations: [{ to: 'kitchen', count: 2 }] }],
+        ['kitchen', { turns: 2, delegations: [] }],
+      ]),
+    );
+
+    expect(reported).toEqual([
+      { from: 'supervisor', to: 'kitchen' },
+      { from: 'supervisor', to: 'kitchen' },
+    ]);
+  });
+
+  it('counts a delegation seen here and reported by the agent once', () => {
+    const seen = [{ from: 'supervisor', to: 'kitchen' }];
+    const reported = [
+      { from: 'supervisor', to: 'kitchen' },
+      { from: 'supervisor', to: 'travel' },
+    ];
+
+    expect(mergedDelegations(seen, reported)).toEqual([
+      { from: 'supervisor', to: 'kitchen' },
+      { from: 'supervisor', to: 'travel' },
+    ]);
   });
 });

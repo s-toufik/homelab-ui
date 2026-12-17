@@ -1,25 +1,15 @@
 import { Injectable, computed, inject } from '@angular/core';
-import { GatewaySession } from '@shared/infrastructure/gateway-session';
+import { OidcSession } from '@shared/infrastructure/oidc-session';
 import type { HomelabFeature } from '../domain/homelab-feature';
 import { HOMELAB_FEATURES } from './homelab-features';
 
-export const ROLE_PREFIX = 'role:';
-
 @Injectable({ providedIn: 'root' })
 export class AccessStore {
-  private readonly session = inject(GatewaySession);
+  private readonly session = inject(OidcSession);
   private readonly all = inject(HOMELAB_FEATURES, { optional: true }) ?? [];
 
   readonly isAdmin = this.session.isAdmin;
-  readonly granted = computed(
-    () =>
-      new Set(
-        this.session
-          .groups()
-          .filter((group) => group.startsWith(ROLE_PREFIX))
-          .map((group) => group.slice(ROLE_PREFIX.length)),
-      ),
-  );
+  readonly granted = computed(() => new Set(this.session.roles()));
 
   readonly features = computed(() =>
     this.all.filter((feature) => feature.listed !== false && this.canUse(feature)),

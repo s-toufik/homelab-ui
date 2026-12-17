@@ -1,4 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { preferencesFixture } from '@shared/testing/preferences.testing';
 import type { ProgressNode } from '../../domain/agent-progress';
 import { AgentProgress } from './agent-progress';
 
@@ -21,6 +22,7 @@ const coding: ProgressNode = {
 };
 
 function render(node: ProgressNode): ComponentFixture<AgentProgress> {
+  TestBed.configureTestingModule({ providers: preferencesFixture().providers });
   const fixture = TestBed.createComponent(AgentProgress);
   fixture.componentRef.setInput('node', node);
   fixture.detectChanges();

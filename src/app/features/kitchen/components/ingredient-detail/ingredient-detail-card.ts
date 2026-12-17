@@ -22,7 +22,6 @@ export class IngredientDetailCard {
   });
 
   protected readonly source = computed(() => sourceName(this.ingredient().source));
-  /** A store product shows its barcode and a link to its label on Open Food Facts. */
   protected readonly barcode = computed(() => barcodeOf(this.ingredient().ciqualCode));
   protected readonly page = computed(() => productPage(this.ingredient().ciqualCode));
 }
