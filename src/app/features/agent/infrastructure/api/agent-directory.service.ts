@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { HomelabServer } from '@shared/infrastructure/homelab-server';
+import { HomelabApi } from '@shared/infrastructure/homelab-api';
 import { SUPERVISOR, type AgentProfile } from '../../domain/agent-directory';
-import { agentAddress } from './agent-address';
+import { agentPath } from './agent-path';
 
 const TIMEOUT_MS = 4000;
 
@@ -11,16 +11,12 @@ interface AgentListResponse {
 
 @Injectable({ providedIn: 'root' })
 export class AgentDirectoryService {
-  private readonly server = inject(HomelabServer);
+  private readonly api = inject(HomelabApi);
 
   async list(): Promise<AgentProfile[]> {
-    const response = await fetch(this.server.api(agentAddress(SUPERVISOR), '/v1/agents'), {
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+    const body = await this.api.json<AgentListResponse>(agentPath(SUPERVISOR, '/v1/agents'), {
+      timeoutMs: TIMEOUT_MS,
     });
-    if (!response.ok) {
-      throw new Error(`The supervisor answered ${response.status}`);
-    }
-    const body = (await response.json()) as AgentListResponse;
     return body.agents.map((agent) => ({
       name: agent.name,
       description: agent.description,

@@ -12,7 +12,9 @@
           draggable="true"
           [class.pane-group__tab--active]="tab.id === group().active"
           [attr.aria-selected]="tab.id === group().active"
+          [attr.tabindex]="tab.id === group().active ? 0 : -1"
           (click)="workspace.activateTab(group().id, tab.id)"
+          (keydown.enter)="workspace.activateTab(group().id, tab.id)"
           (dragstart)="onTabDragStart($event, tab.id)"
           (dragend)="onDragEnd()"
         >

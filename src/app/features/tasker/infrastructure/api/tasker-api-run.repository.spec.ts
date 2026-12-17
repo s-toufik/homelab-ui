@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { API_ROUTING, HOMELAB_SERVER_URL } from '@shared/infrastructure/homelab-server';
+import { provideSignedIn } from '@shared/testing/session.testing';
 import { TaskerApiRunRepository } from './tasker-api-run.repository';
 
 const RUN = {
@@ -20,12 +20,7 @@ describe('TaskerApiRunRepository', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   function repository(): TaskerApiRunRepository {
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: HOMELAB_SERVER_URL, useValue: 'http://server' },
-        { provide: API_ROUTING, useValue: 'gateway' },
-      ],
-    });
+    TestBed.configureTestingModule({ providers: provideSignedIn() });
     return TestBed.inject(TaskerApiRunRepository);
   }
 

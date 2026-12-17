@@ -12,7 +12,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AccessStore } from '../application/access.store';
 import { ASSISTANT_PANEL } from '../application/assistant-panel';
 import { AppsStore } from '../application/apps.store';
 import { CenterStyleStore } from '../application/center-style.store';
@@ -123,6 +122,14 @@ interface Flight {
   readonly duration: number;
 }
 
+function capturePointer(element: Element, pointerId: number): void {
+  try {
+    element.setPointerCapture(pointerId);
+  } catch {
+    return;
+  }
+}
+
 @Component({
   selector: 'app-center-page',
   imports: [RouterLink],
@@ -137,14 +144,12 @@ export class CenterPage {
   private readonly router = inject(Router);
   private readonly apps = inject(AppsStore);
   private readonly nav = inject(NavigationStore);
-  private readonly access = inject(AccessStore);
   private readonly assistant = inject(ASSISTANT_PANEL, { optional: true });
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('sky');
   private readonly sceneHost = viewChild.required<ElementRef<HTMLElement>>('scene');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly sceneLoaders = inject(CENTER_SCENES);
 
-  /* The look chosen in Appearance; a 3D style falls back to the sky where the browser cannot draw it. */
   protected readonly style = inject(CenterStyleStore).style;
   protected readonly sceneFailed = signal(false);
   protected readonly threeD = computed(() => this.style() !== 'sky' && !this.sceneFailed());
@@ -212,31 +217,6 @@ export class CenterPage {
             path: '/today',
             hue: 'amber',
           },
-          ...(this.access.isAdmin()
-            ? [
-                {
-                  id: 'map',
-                  label: 'Map',
-                  description: 'The cluster, live',
-                  path: '/map',
-                  hue: 'teal' as Hue,
-                },
-                {
-                  id: 'people',
-                  label: 'People',
-                  description: 'Accounts and their pages',
-                  path: '/people',
-                  hue: 'rose' as Hue,
-                },
-              ]
-            : []),
-          {
-            id: 'account',
-            label: 'Account',
-            description: 'Profile, password and sessions',
-            path: '/account',
-            hue: 'slate',
-          },
           {
             id: 'appearance',
             label: 'Appearance',
@@ -260,7 +240,6 @@ export class CenterPage {
       : 'Drag to turn · scroll or pinch to zoom · shift-drag to move · click a star',
   );
 
-  /* The 3D styles draw the same constellations: a scope per constellation, a part per star. */
   private readonly sceneScopes = computed<SceneScope[]>(() =>
     this.constellations().map((constellation) => ({
       id: constellation.id,
@@ -273,7 +252,6 @@ export class CenterPage {
       })),
     })),
   );
-  /* What a 3D style brings forward: the picked page's scope, else the scope chosen, else the idle tour's. */
   private readonly sceneTarget = computed<SceneTarget>(() => {
     const picked = this.selected();
     return {
@@ -377,7 +355,6 @@ export class CenterPage {
     else this.scopeFocus.set(null);
   }
 
-  /* The 3D styles take the sky's keys: arrows turn, plus and minus zoom, 0 shows everything. */
   protected onSceneKey(event: KeyboardEvent): void {
     const keys: Record<string, () => void> = {
       ArrowLeft: () => this.scene?.turn(0.2, 0),
@@ -455,12 +432,7 @@ export class CenterPage {
   }
 
   protected onDown(event: PointerEvent): void {
-    const canvas = this.canvas().nativeElement;
-    try {
-      canvas.setPointerCapture(event.pointerId);
-    } catch {
-      // A synthetic pointer: dragging still works while it stays on the sky.
-    }
+    capturePointer(this.canvas().nativeElement, event.pointerId);
     this.pointers.set(event.pointerId, this.local(event));
     this.dragged = 0;
     this.flight = null;
@@ -600,7 +572,6 @@ export class CenterPage {
     this.draw(time);
   }
 
-  /* While nobody touches a 3D style it turns slowly, and after a while tours the scopes one by one. */
   private idleTour(time: number): void {
     const idleMs = time - this.lastInteraction;
     const quiet = !this.reducedMotion && !this.selected() && !this.scopeFocus();
@@ -618,7 +589,6 @@ export class CenterPage {
     if (next !== this.tour()) this.tour.set(next);
   }
 
-  /* Picking the focused scope again lets go of it; a picked page elsewhere is put down. */
   private focusScope(id: string): void {
     const next = this.scopeFocus() === id ? null : id;
     this.scopeFocus.set(next);
@@ -633,7 +603,6 @@ export class CenterPage {
     return null;
   }
 
-  /* Mounts the chosen 3D style, once per style and set of pages; a failure (no WebGL) falls back to the sky. */
   private async mountScene(style: CenterStyleId, scopes: SceneScope[]): Promise<void> {
     const key =
       style === 'sky'
@@ -718,14 +687,17 @@ export class CenterPage {
       this.colors[hue] = read(`--hue-${hue}`) || '#8c9eff';
   }
 
+  private context(): CanvasRenderingContext2D | null {
+    try {
+      return this.canvas().nativeElement.getContext('2d');
+    } catch {
+      return null;
+    }
+  }
+
   private draw(time: number): void {
     if (!this.width) return;
-    let context: CanvasRenderingContext2D | null = null;
-    try {
-      context = this.canvas().nativeElement.getContext('2d');
-    } catch {
-      return;
-    }
+    const context = this.context();
     if (!context) return;
     const { width, height, view } = this;
     const c = this.colors;

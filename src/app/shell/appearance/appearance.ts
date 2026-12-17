@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { AgentScene } from '@features/agent/components/agent-scene/agent-scene';
 import { agentLook } from '@features/agent/domain/agent-looks';
 import { SpriteSheets } from '@features/agent/infrastructure/sprites/sprite-sheets';
-import { GatewaySession } from '@shared/infrastructure/gateway-session';
+import { OidcSession } from '@shared/infrastructure/oidc-session';
 import { CastStore } from '../application/cast.store';
 import { CenterStyleStore } from '../application/center-style.store';
 import { ThemeStore } from '../application/theme.store';
@@ -41,7 +41,7 @@ export class Appearance {
   protected readonly themeCast = computed(() => castForTheme(this.theme.active()));
   protected readonly themeCastName = computed(() => castOption(this.themeCast()).name);
   protected readonly activeCastName = computed(() => castOption(this.cast.active()).name);
-  private readonly session = inject(GatewaySession);
+  private readonly session = inject(OidcSession);
   protected readonly groups = [
     { title: 'Everyday', themes: THEMES.filter((option) => !option.storybook) },
     { title: 'Storybook', themes: THEMES.filter((option) => option.storybook) },

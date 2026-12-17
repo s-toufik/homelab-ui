@@ -1,5 +1,3 @@
-/* While nobody touches the Center, the 3D styles tour the scopes: after a pause, each scope in turn is brought
-   forward for a while, then let go before the next, round and round. */
 export interface TourTiming {
   readonly start: number;
   readonly show: number;
@@ -8,7 +6,6 @@ export interface TourTiming {
 
 export const TOUR_TIMING: TourTiming = { start: 9000, show: 7000, rest: 2600 };
 
-/* The scope on show after `idleMs` without input, or null between scopes and before the tour starts. */
 export function tourScope(
   idleMs: number,
   scopeIds: readonly string[],

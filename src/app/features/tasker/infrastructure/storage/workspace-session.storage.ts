@@ -1,5 +1,5 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
-import { GatewaySession } from '@shared/infrastructure/gateway-session';
+import { OidcSession } from '@shared/infrastructure/oidc-session';
 import { isLayoutNode, type LayoutNode } from '../../domain/pane-layout';
 import { UNTITLED_WORKFLOW, sanitizeGraph, type WorkflowDraft } from '../../domain/workflow';
 
@@ -29,7 +29,7 @@ export const TASKER_LOCAL_STORAGE = new InjectionToken<Storage | null>('TASKER_L
 @Injectable({ providedIn: 'root' })
 export class WorkspaceSessionStorage {
   private readonly storage = inject(TASKER_LOCAL_STORAGE);
-  private readonly session = inject(GatewaySession);
+  private readonly session = inject(OidcSession);
 
   private get key(): string {
     const username = this.session.user()?.username;

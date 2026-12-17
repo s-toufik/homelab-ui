@@ -5,31 +5,24 @@ export type AgentMood = 'idle' | 'working' | 'waiting' | 'trouble';
 
 export interface AgentSignals {
   readonly localPhase: SwarmPhase | null;
-  readonly serverActive: number;
+  readonly turns: number;
+  readonly delegated: number;
   readonly waitingPlans: number;
 }
 
-export function moodOf(signals: AgentSignals): AgentMood {
-  if (signals.localPhase === 'error') return 'trouble';
-  if ((signals.localPhase && signals.localPhase !== 'idle') || signals.serverActive > 0)
-    return 'working';
-  if (signals.waitingPlans > 0) return 'waiting';
-  return 'idle';
+export interface AgentActivity {
+  readonly turns: number;
+  readonly delegations: readonly { readonly to: string; readonly count: number }[];
 }
 
-const SERVICE = /(?:^|\/)agent-([a-z][a-z0-9-]*)$/;
+export const NO_ACTIVITY: AgentActivity = { turns: 0, delegations: [] };
 
-export function activeByAgent(
-  samples: readonly { labels: Record<string, string>; value: number }[],
-): Record<string, number> {
-  const active: Record<string, number> = {};
-  for (const sample of samples) {
-    const service = sample.labels['service_name'] ?? sample.labels['job'] ?? '';
-    const name = SERVICE.exec(service)?.[1];
-    if (!name || !Number.isFinite(sample.value)) continue;
-    active[name] = (active[name] ?? 0) + sample.value;
-  }
-  return active;
+export function moodOf(signals: AgentSignals): AgentMood {
+  if (signals.localPhase === 'error') return 'trouble';
+  const running = !!signals.localPhase && signals.localPhase !== 'idle';
+  if (running || signals.turns > 0 || signals.delegated > 0) return 'working';
+  if (signals.waitingPlans > 0) return 'waiting';
+  return 'idle';
 }
 
 const PHRASES: Readonly<Record<string, Record<AgentMood, string>>> = {
@@ -88,25 +81,35 @@ export function phraseOf(agent: string, mood: AgentMood): string {
   }[mood];
 }
 
-export const SUPERVISOR = 'supervisor';
-
 export interface Delegation {
   readonly from: string;
   readonly to: string;
 }
 
-export function delegationsFrom(
-  samples: readonly { labels: Record<string, string>; value: number }[],
+export function reportedDelegations(activity: ReadonlyMap<string, AgentActivity>): Delegation[] {
+  return [...activity].flatMap(([from, reported]) =>
+    reported.delegations.flatMap(({ to, count }) =>
+      Array.from({ length: count }, () => ({ from, to })),
+    ),
+  );
+}
+
+export function mergedDelegations(
+  seen: readonly Delegation[],
+  reported: readonly Delegation[],
 ): Delegation[] {
-  const found: Delegation[] = [];
-  for (const sample of samples) {
-    const service = sample.labels['service_name'] ?? sample.labels['job'] ?? '';
-    const from = SERVICE.exec(service)?.[1];
-    const to = sample.labels['peer'];
-    if (!from || !to || !(sample.value > 0)) continue;
-    if (!found.some((d) => d.from === from && d.to === to)) found.push({ from, to });
-  }
-  return found;
+  const counts = (delegations: readonly Delegation[]) =>
+    delegations.reduce((tally, { from, to }) => {
+      const key = JSON.stringify([from, to]);
+      return tally.set(key, (tally.get(key) ?? 0) + 1);
+    }, new Map<string, number>());
+  const local = counts(seen);
+  const remote = counts(reported);
+  return [...new Set([...local.keys(), ...remote.keys()])].flatMap((key) => {
+    const [from, to] = JSON.parse(key) as [string, string];
+    const count = Math.max(local.get(key) ?? 0, remote.get(key) ?? 0);
+    return Array.from({ length: count }, () => ({ from, to }));
+  });
 }
 
 export function delegationsInProgress(

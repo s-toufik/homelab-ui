@@ -1,12 +1,17 @@
 {
   "name": "homelab-ui",
-  "version": "2.12.1",
+  "version": "3.0.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "test:ci": "ng test --watch=false",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
     "themes": "node scripts/themes.mjs && prettier --write src/styles/_themes.scss src/app/shell/domain/theme-catalog.json"
   },
   "private": true,
@@ -28,6 +33,8 @@
     "@fontsource/geist-sans": "^5.3.0",
     "@fontsource/im-fell-english": "^5.3.0",
     "@fontsource/im-fell-english-sc": "^5.3.0",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/marcellus": "^5.3.0",
     "@fontsource/marcellus-sc": "^5.3.0",
     "@fontsource/pinyon-script": "^5.3.0",
@@ -36,6 +43,7 @@
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
     "marked": "^18.0.13",
+    "oidc-client-ts": "^3.5.0",
     "rete": "^2.0.6",
     "rete-area-plugin": "^2.3.2",
     "rete-connection-plugin": "^2.0.5",
@@ -50,11 +58,18 @@
     "@angular/build": "^21.2.23",
     "@angular/cli": "^21.2.23",
     "@angular/compiler-cli": "^21.2.0",
+    "@eslint/js": "^10.0.1",
     "@types/three": "^0.162.0",
     "@types/topojson-client": "^3.1.5",
+    "angular-eslint": "^21.4.0",
+    "eslint": "^10.17.0",
     "jsdom": "^28.0.0",
     "prettier": "^3.8.1",
     "typescript": "~5.9.2",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^4.0.8"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

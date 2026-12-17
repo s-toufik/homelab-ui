@@ -1,8 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HomelabServer } from '@shared/infrastructure/homelab-server';
+import { HomelabApi } from '@shared/infrastructure/homelab-api';
 import type { ModelListing } from '../../domain/model-catalog';
 import { SUPERVISOR } from '../../domain/agent-directory';
-import { agentAddress } from './agent-address';
+import { agentPath } from './agent-path';
 
 const TIMEOUT_MS = 4000;
 
@@ -13,16 +13,12 @@ interface ModelListResponse {
 
 @Injectable({ providedIn: 'root' })
 export class AgentModelsService {
-  private readonly server = inject(HomelabServer);
+  private readonly api = inject(HomelabApi);
 
   async list(agent: string = SUPERVISOR): Promise<ModelListing> {
-    const response = await fetch(this.server.api(agentAddress(agent), '/v1/models'), {
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+    const body = await this.api.json<ModelListResponse>(agentPath(agent, '/v1/models'), {
+      timeoutMs: TIMEOUT_MS,
     });
-    if (!response.ok) {
-      throw new Error(`The agent answered ${response.status}`);
-    }
-    const body = (await response.json()) as ModelListResponse;
     return {
       models: body.models.map((model) => ({
         name: model.name,

@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
-import { GatewaySession } from '@shared/infrastructure/gateway-session';
+import { OidcSession } from '@shared/infrastructure/oidc-session';
+import { provideSignedIn } from '@shared/testing/session.testing';
 import { createGroup } from '../../domain/pane-layout';
 import { TASKER_LOCAL_STORAGE, WorkspaceSessionStorage } from './workspace-session.storage';
 
 function storage(): {
   workspace: WorkspaceSessionStorage;
   local: Storage;
-  session: GatewaySession;
+  session: OidcSession;
 } {
   const values = new Map<string, string>();
   const local = {
@@ -15,12 +16,12 @@ function storage(): {
     removeItem: (key: string) => void values.delete(key),
   } as Storage;
   TestBed.configureTestingModule({
-    providers: [{ provide: TASKER_LOCAL_STORAGE, useValue: local }],
+    providers: [provideSignedIn(), { provide: TASKER_LOCAL_STORAGE, useValue: local }],
   });
   return {
     workspace: TestBed.inject(WorkspaceSessionStorage),
     local,
-    session: TestBed.inject(GatewaySession),
+    session: TestBed.inject(OidcSession),
   };
 }
 

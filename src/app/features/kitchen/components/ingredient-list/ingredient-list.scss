@@ -86,7 +86,13 @@
   background: color-mix(in srgb, var(--k-ink) 50%, transparent);
 }
 
+.ingredient-modal-backdrop__dismiss {
+  position: absolute;
+  inset: 0;
+}
+
 .ingredient-modal {
+  position: relative;
   width: 100%;
   max-width: 26rem;
   max-height: 90vh;

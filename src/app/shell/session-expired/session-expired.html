@@ -12,7 +12,7 @@
     <p id="session-expired-text" class="session-expired__text">
       Sign in again to keep working. You'll come back to this page.
     </p>
-    <button type="button" class="session-expired__action" (click)="session.signIn()" autofocus>
+    <button #action type="button" class="session-expired__action" (click)="session.signIn()">
       Sign in
     </button>
   </div>

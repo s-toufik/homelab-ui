@@ -114,7 +114,7 @@ export function provideAgentFeature(): Provider[] {
       const access = inject(AccessStore);
       return {
         load: () => import('./components/assistant/assistant').then((m) => m.Assistant),
-        hiddenOn: ['/assistant', '/agents', '/', '/today', '/people', '/appearance'],
+        hiddenOn: ['/assistant', '/agents', '/', '/today', '/appearance'],
         phase: store.phase,
         waiting: computed(() => store.waiting().filter((c) => access.canUseAgent(c.agent)).length),
         recent: computed(() =>
@@ -131,8 +131,8 @@ export function provideAgentFeature(): Provider[] {
               updatedAt: c.updatedAt,
             })),
         ),
-        remove: (id) => store.deleteConversation(id),
-        removeAll: () => store.deleteAll((agent) => access.canUseAgent(agent)),
+        remove: (id) => void store.deleteConversation(id),
+        removeAll: () => void store.deleteAll((agent) => access.canUseAgent(agent)),
       };
     }),
   ];

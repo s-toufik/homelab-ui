@@ -318,15 +318,21 @@
   background: var(--surface-raised);
   box-shadow: var(--shadow-float);
 
-  a {
+  a,
+  button {
     display: flex;
     align-items: center;
     min-height: var(--row);
     padding: 0 0.6rem;
+    border: 0;
     border-radius: 0.4rem;
+    background: none;
     color: var(--text);
+    font: inherit;
     font-size: 0.85rem;
+    text-align: left;
     text-decoration: none;
+    cursor: pointer;
 
     &:hover {
       background: var(--surface-hover);

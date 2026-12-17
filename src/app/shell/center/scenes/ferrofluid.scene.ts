@@ -22,8 +22,6 @@ import {
 const FIELDS = 8;
 const SPIKES = 16;
 
-/* The liquid's surface: slow waves everywhere; where a scope's field is on, a bed of cone spikes (one per cell of a
-   Worley pattern) plus one tall spike per page. Normals come from the displaced surface itself. */
 const FLUID_VERTEX = `
 uniform float uTime; uniform float uR; uniform vec4 uScopes[${FIELDS}]; uniform vec4 uParts[${SPIKES}]; uniform float uTremble;
 varying vec3 vDir;
@@ -58,7 +56,6 @@ float fluidHeight(vec3 n) {
 vec3 fluidPoint(vec3 n) { return n * (uR + fluidHeight(n)); }
 `;
 
-/* A dark studio for reflections: a black room lit only by thin light strips, so the mirror-black liquid shows crisp lines. */
 function stripStudio(renderer: THREE.WebGLRenderer): THREE.Texture {
   const room = new THREE.Scene();
   room.add(
@@ -95,7 +92,6 @@ function stripStudio(renderer: THREE.WebGLRenderer): THREE.Texture {
   return texture;
 }
 
-/* Where each scope's field sits: the faces of a turned cube while there are six or fewer, spread evenly beyond. */
 function fieldDirections(n: number): THREE.Vector3[] {
   if (n <= 6) {
     const turn = new THREE.Euler(0.55, 0.35, 0.15);
@@ -230,7 +226,6 @@ export const mountFerrofluid: MountScene = (host, allScopes, events, options): C
   );
   fluid.add(hitSphere);
 
-  // The instrument round it: a glowing rim, a geodesic wire shell, orbit rings, an axis and drifting debris.
   const rim = new THREE.ShaderMaterial({
     uniforms: { uColor: { value: new THREE.Color(0x3fb6ff) } },
     vertexShader:
@@ -329,7 +324,6 @@ export const mountFerrofluid: MountScene = (host, allScopes, events, options): C
   const fieldLight = new THREE.PointLight(0xffffff, 0, 12, 1.6);
   scene.add(fieldLight);
 
-  // Field lines that arc out of an active field, drawn on as the spikes rise.
   const fieldLines = scopes.map((scope, i) => {
     const lineMaterial = new THREE.ShaderMaterial({
       uniforms: {
@@ -368,7 +362,6 @@ export const mountFerrofluid: MountScene = (host, allScopes, events, options): C
     return lineMaterial;
   });
 
-  // Sparks thrown off when a field switches on.
   const sparkCount = 360;
   const sparkPositions = new Float32Array(sparkCount * 3);
   const sparkVelocity = new Float32Array(sparkCount * 3);
@@ -401,7 +394,6 @@ export const mountFerrofluid: MountScene = (host, allScopes, events, options): C
     sparkAge = 0;
   };
 
-  // Each page rises out of its field on a tall spike, a bead of light at the tip.
   const parts = scopes.flatMap((scope, i) =>
     scope.parts.map((part, k) => {
       const n = scope.parts.length;
@@ -452,7 +444,6 @@ export const mountFerrofluid: MountScene = (host, allScopes, events, options): C
     hovered = id;
     events.hover(id);
   };
-  /* The field to switch on: the picked page's, else the scope on show. */
   const leadIndex = () => {
     const picked = parts.find((p) => p.id === target.part);
     return picked ? picked.scope : scopes.findIndex((s) => s.id === target.scope);
@@ -622,7 +613,6 @@ export const mountFerrofluid: MountScene = (host, allScopes, events, options): C
     });
     debris.instanceMatrix.needsUpdate = true;
 
-    // Names: one per field facing the viewer, and one per page while its spike is up.
     const { width, height } = shell;
     labels.clear(width, height);
     const taken: number[][] = [];
@@ -650,7 +640,6 @@ export const mountFerrofluid: MountScene = (host, allScopes, events, options): C
       chip.flag('is-dim', active >= 0 && i !== active);
       chip.flag('is-on', i === hoverField || i === active);
     };
-    // The field in front and its pages claim room first; the other fields take what is left.
     if (active >= 0) nameField(active);
     for (const p of parts) {
       const show = p.scope === active && p.bead.visible && p.h > 0.5;

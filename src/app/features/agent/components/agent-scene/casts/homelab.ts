@@ -1,4 +1,4 @@
-import { HEIGHT, WIDTH } from '../pixel-frame';
+import { WIDTH } from '../pixel-frame';
 import { X, marks, smoke, type PixelScene } from './kit';
 
 const kitchen: PixelScene = (p, f, mood) => {

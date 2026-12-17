@@ -1,16 +1,16 @@
 import { Injectable, inject } from '@angular/core';
 import {
-  GatewayApi,
-  GatewayApiError,
-  type GatewayRequest,
-} from '@shared/infrastructure/gateway-api';
-import { HomelabServer } from '@shared/infrastructure/homelab-server';
+  HomelabApi,
+  HomelabApiError,
+  type HomelabRequest,
+} from '@shared/infrastructure/homelab-api';
+import { SessionExpiredError } from '@shared/infrastructure/oidc-session';
 import type {
   NotificationQuery,
   NotificationStatus,
   NotificationSummary,
 } from '../../domain/notification';
-import NOTIFICATION_SERVICE from '../notification-service.json';
+import { NOTIFICATIONS_PATH } from '../notifications-path';
 
 const NOTIFICATIONS = '/v1/notifications';
 
@@ -37,8 +37,7 @@ interface NotificationListRow {
 
 @Injectable({ providedIn: 'root' })
 export class NotificationRepository {
-  private readonly server = inject(HomelabServer);
-  private readonly gateway = inject(GatewayApi);
+  private readonly api = inject(HomelabApi);
 
   async list(query: NotificationQuery = {}): Promise<NotificationSummary[]> {
     const params = new URLSearchParams();
@@ -56,14 +55,14 @@ export class NotificationRepository {
     return toSummary(await this.call<NotificationRow>(path, { method: 'POST' }));
   }
 
-  private async call<T>(path: string, request: GatewayRequest = {}): Promise<T> {
+  private async call<T>(path: string, request: HomelabRequest = {}): Promise<T> {
     try {
-      return await this.gateway.json<T>(this.server.api(NOTIFICATION_SERVICE, path), request);
+      return await this.api.json<T>(`${NOTIFICATIONS_PATH}${path}`, request);
     } catch (error) {
-      if (error instanceof GatewayApiError) throw error;
-      throw new Error(
-        `Can't reach notification-service at ${this.server.api(NOTIFICATION_SERVICE)}`,
-      );
+      if (error instanceof HomelabApiError || error instanceof SessionExpiredError) throw error;
+      throw new Error(`Can't reach notification-service at ${NOTIFICATIONS_PATH}`, {
+        cause: error,
+      });
     }
   }
 }

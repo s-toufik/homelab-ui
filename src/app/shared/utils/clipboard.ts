@@ -1,9 +1,10 @@
 export async function copyText(text: string): Promise<boolean> {
   if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {}
+    const copied = await navigator.clipboard.writeText(text).then(
+      () => true,
+      () => false,
+    );
+    if (copied) return true;
   }
   return legacyCopy(text);
 }
@@ -22,12 +23,15 @@ function legacyCopy(text: string): boolean {
   textarea.select();
   textarea.setSelectionRange(0, textarea.value.length);
 
-  let succeeded = false;
-  try {
-    succeeded = document.execCommand('copy');
-  } catch {
-    succeeded = false;
-  }
+  const succeeded = execCopy();
   document.body.removeChild(textarea);
   return succeeded;
+}
+
+function execCopy(): boolean {
+  try {
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  }
 }

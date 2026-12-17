@@ -15,7 +15,6 @@
       }
     </nav>
 
-    <!-- In the header on wider screens, pinned to the bottom of the screen on a phone. -->
     <div #actions class="kitchen-actions">
       <button
         type="button"
@@ -93,7 +92,14 @@
 </main>
 
 @if (actionsOpen()) {
-  <div class="kitchen-sheet-backdrop" appScrollLock (click)="closeActions()"></div>
+  <button
+    type="button"
+    tabindex="-1"
+    aria-label="Close"
+    class="hl-dismiss kitchen-sheet-backdrop"
+    appScrollLock
+    (click)="closeActions()"
+  ></button>
   <div
     #sheet
     class="kitchen-sheet"

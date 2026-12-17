@@ -1,14 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { API_ROUTING, HOMELAB_SERVER_URL } from '@shared/infrastructure/homelab-server';
-import { agentAddress } from './agent-address';
+import { provideSignedIn } from '@shared/testing/session.testing';
 import { AgentDirectoryService } from './agent-directory.service';
+import { agentPath } from './agent-path';
 
 describe('AgentDirectoryService', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   function service(): AgentDirectoryService {
     TestBed.configureTestingModule({
-      providers: [{ provide: HOMELAB_SERVER_URL, useValue: 'http://server' }],
+      providers: provideSignedIn(),
     });
     return TestBed.inject(AgentDirectoryService);
   }
@@ -31,7 +31,7 @@ describe('AgentDirectoryService', () => {
 
     const agents = await service().list();
 
-    expect(fetch.mock.calls[0][0]).toBe('http://server:8000/v1/agents');
+    expect(fetch.mock.calls[0][0]).toBe('/api/agents/supervisor/v1/agents');
     expect(agents).toEqual([
       {
         name: 'observation',
@@ -48,16 +48,9 @@ describe('AgentDirectoryService', () => {
   });
 });
 
-describe('agentAddress', () => {
-  it('reaches the supervisor at the agent route and the others at their own', () => {
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: HOMELAB_SERVER_URL, useValue: 'https://homelab' },
-        { provide: API_ROUTING, useValue: 'gateway' },
-      ],
-    });
-
-    expect(agentAddress('supervisor').api).toBe('/api/agent');
-    expect(agentAddress('observation').api).toBe('/api/agents/observation');
+describe('agentPath', () => {
+  it('reaches every agent at its own path', () => {
+    expect(agentPath('supervisor')).toBe('/api/agents/supervisor');
+    expect(agentPath('observation', '/v1/models')).toBe('/api/agents/observation/v1/models');
   });
 });

@@ -14,7 +14,6 @@ export class VersionHistory {
   private readonly list = inject(RecipeListStore);
   private readonly toast = inject(KitchenToastStore);
 
-  /** A saved recipe with nothing new to save: the button reads Saved and sends nothing. */
   protected readonly clean = computed(() => !this.store.isNew() && !this.store.hasChanges());
   protected readonly label = computed(() =>
     this.store.state() === 'saving'

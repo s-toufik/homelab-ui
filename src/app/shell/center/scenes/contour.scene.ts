@@ -14,7 +14,6 @@ import {
 } from './scene-kit';
 
 const PEAKS = 8;
-/* Where each scope's mountain stands, and how wide it is; scopes the map does not know go round the edge. */
 const PLACES: Readonly<Record<string, readonly [number, number, number]>> = {
   assistant: [0, -5.6, 4.2],
   operate: [6.6, -2.4, 3.6],
@@ -47,7 +46,6 @@ export const mountContour: MountScene = (host, allScopes, events, options): Cent
   controls.target.copy(home);
   const time = { value: 0 };
 
-  // Heights: a Gaussian mountain per scope, as tall as its pages, over gentle ground; the same function runs in the shader and here.
   const peaks = scopes.map((scope, i) => {
     const angle = (i / Math.max(scopes.length, 1)) * TAU;
     const [x, z, r] = PLACES[scope.id] ?? [Math.cos(angle) * 9, Math.sin(angle) * 7, 2.4];
@@ -118,7 +116,6 @@ export const mountContour: MountScene = (host, allScopes, events, options): Cent
   terrain.rotation.x = -Math.PI / 2;
   scene.add(terrain);
 
-  // Survey markers: one per page, on the slopes of its scope's mountain; summit rings that also take clicks for their scope.
   const hits: THREE.Object3D[] = [];
   const stemGeometry = new THREE.CylinderGeometry(0.008, 0.008, 1, 6).translate(0, 0.5, 0);
   const headGeometry = new THREE.OctahedronGeometry(0.075);
@@ -304,7 +301,6 @@ export const mountContour: MountScene = (host, allScopes, events, options): Cent
       chip.flag('is-dim', !!lead && pk.scope.id !== lead);
       chip.flag('is-on', pk.scope.id === hoverPeak);
     };
-    // The scope in front and its pages claim room first; the other scopes take what is left.
     for (const summit of summits) if (!lead || summit.peak.scope.id === lead) nameSummit(summit);
     for (const m of markers) {
       if (m.scope !== lead) {

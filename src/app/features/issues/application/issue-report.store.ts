@@ -1,8 +1,8 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { DESCRIPTION_MAX, TITLE_MAX } from '../domain/report';
 import { IssueRepository } from '../infrastructure/api/issue.repository';
-import { fileToResizedDataUrl } from '../infrastructure/image-resize';
+import { resizedScreenshot } from '../infrastructure/image-resize';
 
 export type SubmitState = 'idle' | 'submitting' | 'sent' | 'error';
 
@@ -13,15 +13,23 @@ export class IssueReportStore {
 
   readonly title = signal('');
   readonly description = signal('');
-  readonly screenshot = signal<string | null>(null);
+  readonly screenshot = signal<Blob | null>(null);
+  readonly preview = signal<string | null>(null);
   readonly screenshotName = signal<string | null>(null);
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.clearScreenshot());
+  }
   readonly state = signal<SubmitState>('idle');
   readonly error = signal<string | null>(null);
 
   async attach(file: Blob, name: string): Promise<void> {
     this.error.set(null);
     try {
-      this.screenshot.set(await fileToResizedDataUrl(file));
+      const screenshot = await resizedScreenshot(file);
+      this.clearScreenshot();
+      this.screenshot.set(screenshot);
+      this.preview.set(URL.createObjectURL(screenshot));
       this.screenshotName.set(name);
     } catch {
       this.error.set("Couldn't read that image — try a different file.");
@@ -29,7 +37,10 @@ export class IssueReportStore {
   }
 
   clearScreenshot(): void {
+    const preview = this.preview();
+    if (preview) URL.revokeObjectURL(preview);
     this.screenshot.set(null);
+    this.preview.set(null);
     this.screenshotName.set(null);
   }
 
@@ -49,7 +60,7 @@ export class IssueReportStore {
         description: description.slice(0, DESCRIPTION_MAX),
         pagePath: this.router.url,
         userAgent: navigator.userAgent,
-        screenshotDataUrl: this.screenshot(),
+        screenshot: this.screenshot(),
       });
       this.state.set('sent');
       this.title.set('');

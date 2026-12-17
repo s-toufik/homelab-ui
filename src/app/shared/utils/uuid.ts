@@ -1,5 +1,3 @@
-// crypto.randomUUID() exists only in secure contexts (HTTPS or localhost); the UI can also be
-// opened over plain HTTP on the LAN, where getRandomValues() still works.
 export function newId(): string {
   if (typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();

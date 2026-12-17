@@ -13,29 +13,7 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials" />
-    <script>
-      (function () {
-        try {
-          var saved =
-            JSON.parse(localStorage.getItem('homelab-ui.theme-preferences') || 'null') || {};
-          var themes = [
-            'auto',
-            'navy',
-            'light',
-            'contrast',
-            'blossom',
-            'lilac',
-            'forest',
-            'dragon',
-            'wizarding',
-            'demigod',
-            'regency',
-          ];
-          var theme = themes.indexOf(saved.theme) >= 0 ? saved.theme : 'auto';
-          document.documentElement.setAttribute('data-theme', theme);
-        } catch (e) {}
-      })();
-    </script>
+    <script src="theme-boot.js"></script>
   </head>
   <body>
     <app-root></app-root>
