@@ -54,17 +54,14 @@ export class OidcSession {
       await this.completeSignIn();
       return;
     }
-    const user = (await this.manager.getUser()) ?? null;
-    const current = user && !user.expired ? user : await this.renew();
+    const current = await this.currentUser();
     if (current) this.adopt(current);
     else await this.signIn();
   }
 
   async accessToken(): Promise<string> {
-    const user = await this.manager.getUser();
-    if (user && !user.expired) return user.access_token;
-    const renewed = await this.renew();
-    if (renewed) return renewed.access_token;
+    const current = await this.currentUser();
+    if (current) return current.access_token;
     this.expired.set(true);
     throw new SessionExpiredError();
   }
@@ -86,6 +83,12 @@ export class OidcSession {
       globalThis.history.replaceState(null, '', '/');
       this.expired.set(true);
     }
+  }
+
+  private async currentUser(): Promise<User | null> {
+    const user = await this.manager.getUser();
+    if (user && !user.expired) return user;
+    return user?.refresh_token ? this.renew() : null;
   }
 
   private renew(): Promise<User | null> {
