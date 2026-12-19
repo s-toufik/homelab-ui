@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import type { User } from 'oidc-client-ts';
 import { provideSignedIn, TEST_ISSUER, TEST_TOKEN } from '@shared/testing/session.testing';
 import {
   OIDC_USER_MANAGER,
@@ -37,26 +38,58 @@ describe('OidcSession', () => {
     expect(await current.accessToken()).toBe(TEST_TOKEN);
 
     const manager = TestBed.inject(OIDC_USER_MANAGER);
-    vi.spyOn(manager, 'getUser').mockResolvedValue(null);
-    vi.spyOn(manager, 'signinSilent').mockRejectedValue(new Error('no refresh token'));
+    vi.spyOn(manager, 'getUser').mockResolvedValue(expiredUser('refresh-token'));
+    vi.spyOn(manager, 'signinSilent').mockRejectedValue(new Error('refresh token revoked'));
 
     await expect(current.accessToken()).rejects.toBeInstanceOf(SessionExpiredError);
     expect(current.expired()).toBe(true);
   });
 
-  it('signs in when there is no session to restore', async () => {
+  it('renews an expired session with its refresh token', async () => {
+    const current = session();
+    const manager = TestBed.inject(OIDC_USER_MANAGER);
+    vi.spyOn(manager, 'getUser').mockResolvedValue(expiredUser('refresh-token'));
+    const renew = vi.spyOn(manager, 'signinSilent');
+    const signIn = vi.spyOn(manager, 'signinRedirect');
+
+    await current.load();
+
+    expect(renew).toHaveBeenCalledOnce();
+    expect(signIn).not.toHaveBeenCalled();
+    expect(current.user()).toEqual({ username: 'you', email: 'you@example.com' });
+  });
+
+  it('signs in at once when there is no session to restore', async () => {
     const current = session();
     const manager = TestBed.inject(OIDC_USER_MANAGER);
     vi.spyOn(manager, 'getUser').mockResolvedValue(null);
-    vi.spyOn(manager, 'signinSilent').mockResolvedValue(null);
+    const renew = vi.spyOn(manager, 'signinSilent');
     const signIn = vi.spyOn(manager, 'signinRedirect').mockResolvedValue(undefined);
 
     await current.load();
 
+    expect(renew).not.toHaveBeenCalled();
     expect(signIn).toHaveBeenCalledOnce();
     expect(current.user()).toBeNull();
   });
+
+  it('signs in at once when the expired session has no refresh token', async () => {
+    const current = session();
+    const manager = TestBed.inject(OIDC_USER_MANAGER);
+    vi.spyOn(manager, 'getUser').mockResolvedValue(expiredUser(undefined));
+    const renew = vi.spyOn(manager, 'signinSilent');
+    const signIn = vi.spyOn(manager, 'signinRedirect').mockResolvedValue(undefined);
+
+    await current.load();
+
+    expect(renew).not.toHaveBeenCalled();
+    expect(signIn).toHaveBeenCalledOnce();
+  });
 });
+
+function expiredUser(refreshToken: string | undefined): User {
+  return { expired: true, refresh_token: refreshToken, profile: {} } as unknown as User;
+}
 
 describe('safeReturnPath', () => {
   it('only returns to a path of the portal', () => {

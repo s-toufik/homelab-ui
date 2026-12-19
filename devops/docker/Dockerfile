@@ -13,6 +13,8 @@ USER root
 RUN apk upgrade --no-cache
 USER 101
 
+ENV PORTAL_LINKS=[]
+
 COPY --from=builder /app/dist/homelab-ui/browser /usr/share/nginx/html
 COPY devops/docker/default.conf.template /etc/nginx/templates/default.conf.template
 
