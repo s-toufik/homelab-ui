@@ -23,6 +23,7 @@
 | **Tool pages** | Admins, or whoever was given the page        | Status, Dashboards, Metrics, Logs, Traces, Kafka, Pipeline, Models, Tools, Tool UIs, Kubernetes, Tasker, Kitchen                                  |
 | **Account**    | Everyone                                     | Profile, password, devices and sessions, deleting your account                                                                                    |
 | **Appearance** | Everyone                                     | Theme, Center style and agent cast                                                                                                                |
+| **Platform**   | Everyone; admins also see the admin tools    | Links to each platform UI at its own address: Argo CD, Grafana, OpenBao, your Keycloak account                                                    |
 
 ## Center
 

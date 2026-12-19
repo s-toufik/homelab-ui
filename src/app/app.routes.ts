@@ -81,5 +81,10 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/issues/pages/issues-page/issues-page').then((m) => m.IssuesPage),
   },
+  {
+    path: 'platform',
+    loadComponent: () =>
+      import('./features/platform/pages/platform-page/platform-page').then((m) => m.PlatformPage),
+  },
   { path: '**', redirectTo: '' },
 ];

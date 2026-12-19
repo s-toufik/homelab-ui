@@ -68,7 +68,7 @@ src/app/
 │   ├── mcp-inspector/           -- /tools: agent-toolbox over MCP (infrastructure/api/mcp-client.service.ts)
 │   ├── account/                 -- /account: Keycloak's account API
 │   ├── kubernetes/              -- /kubernetes (admins): resources, actions, YAML, logs, exec shell (xterm)
-│   ├── tool-links/              -- /tool-uis: links to each tool's own web interface, with a reachability dot
+│   ├── platform/                -- /platform: links to each platform UI, read from /platform.json (PORTAL_LINKS)
 │   └── infrastructure/          -- the menu's Infrastructure section (PostgreSQL, MongoDB, Kafka), from Prometheus
 │
 └── shared/
@@ -122,7 +122,7 @@ Every address is built from `shared/infrastructure/homelab-server.json` and the 
 
 In production the server address is the page's own host (`HOMELAB_SERVER_URL` follows `location`), unless a host is saved in Settings → Connectors; `homelab-server.json` is only used by `npm start`.
 
-`GatewaySession` reads the signed-in account and its groups from `/oauth2/userinfo` at start-up (each Keycloak realm role arrives as `role:<name>`), and sends the browser to the sign-in page if there is no session yet. It checks again every minute, when the tab comes back and whenever an API call answers 401. If the session has ended by then, the shell shows a "Your session has ended" dialog and only starts a new sign-in when you click it. Tasker keeps unsaved canvases per account (`homelab-ui.tasker.canvases.<account>`).
+`OidcSession` (`shared/infrastructure/oidc-session.ts`) signs in with Keycloak by the authorization code flow with PKCE, and keeps the sign-in in the tab's session storage. At start-up: a valid sign-in is used; an expired one is renewed with its refresh token; with neither, the browser goes to Keycloak at once, which sends it straight back while its Keycloak session lasts. It never uses a hidden iframe: the portal's Content-Security-Policy does not allow framing Keycloak. When a renewal fails, the shell shows a "Your session has ended" dialog and only starts a new sign-in when you click it. Tasker keeps unsaved canvases per account (`homelab-ui.tasker.canvases.<account>`).
 
 What the UI calls must exist on the gateway (homelab-infra's `gateway/caddy/Caddyfile`):
 
@@ -136,6 +136,31 @@ What the UI calls must exist on the gateway (homelab-infra's `gateway/caddy/Cadd
 Tasker runs nothing in the browser and knows no card kind by heart: the palette and the inspector's fields come from `GET /v1/cards` (each field's type, default, choices and when it shows). **Run** runs the saved workflow when it has no unsaved change, otherwise the canvas as a draft, and polls the run until it settles; tasker-service runs the cards (Code cards are Python, run in its sandbox). A new card kind on the server shows up in the palette with no UI change; give it an icon in `card-appearance.ts` if the fallback square is not enough.
 
 To try the UI against a backend running on your own machine, set `homelab-server.json` to `http://localhost` and the feature's `port` to the one your backend listens on. Every other feature then points to `localhost` too, so their status shows offline unless they run locally. Don't commit these edits.
+
+## Runtime configuration
+
+The image reads its settings from the environment when it starts; nginx serves them as files.
+
+| Variable         | Served as                 | What                                                                 |
+| ---------------- | ------------------------- | -------------------------------------------------------------------- |
+| `OIDC_ISSUER`    | `/config.json` `issuer`   | the Keycloak realm, e.g. `https://keycloak.<tailnet>/realms/homelab` |
+| `OIDC_CLIENT_ID` | `/config.json` `clientId` | the public Keycloak client, `portal`                                 |
+| `PORTAL_LINKS`   | `/platform.json`          | the Platform page's links, a JSON list (default `[]`)                |
+
+Each entry of `PORTAL_LINKS` has a `label`, an `https` `url`, a `group` (links are grouped in their order), and optionally a `description` and `adminOnly: true` (shown to `homelab-admins` only):
+
+```json
+[
+  {
+    "label": "Grafana",
+    "url": "https://grafana.<tailnet>",
+    "group": "Observability",
+    "description": "Dashboards, logs and traces"
+  }
+]
+```
+
+nginx returns the value as written, so it must not contain `'`, `$` or `\`. homelab-infra sets it from its `apps.homelab-ui` values. A link that can't be read leaves the page with an error and no links.
 
 ## Development
 

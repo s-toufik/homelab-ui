@@ -12,6 +12,7 @@ import { provideShellCommands } from '@shell/application/shell-commands';
 import { provideAgentFeature } from '@features/agent/agent.feature';
 import { provideIssuesFeature } from '@features/issues/issues.feature';
 import { provideKitchenFeature } from '@features/kitchen/kitchen.feature';
+import { providePlatformFeature } from '@features/platform/platform.feature';
 import { provideTaskerFeature } from '@features/tasker/tasker.feature';
 import { routes } from './app.routes';
 
@@ -29,5 +30,6 @@ export const appConfig: ApplicationConfig = {
     provideTaskerFeature(),
     provideKitchenFeature(),
     provideIssuesFeature(),
+    providePlatformFeature(),
   ],
 };

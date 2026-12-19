@@ -21,6 +21,11 @@ server {
         return 200 '{"issuer":"${OIDC_ISSUER}","clientId":"${OIDC_CLIENT_ID}"}';
     }
 
+    location = /platform.json {
+        default_type application/json;
+        return 200 '${PORTAL_LINKS}';
+    }
+
     location = /healthz {
         access_log off;
         default_type text/plain;
