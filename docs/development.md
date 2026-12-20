@@ -1,222 +1,61 @@
 # Developing homelab-ui
 
-The homelab's app for everyone at home: a Today briefing, a sidebar that folds to icons on iPad and computer, a top bar and a sliding menu on the phone, a ⌘K command palette, a right sidebar for whatever the current page's settings are, an assistant drawer on every page but the Agent's, and one page per homelab component, each calling its tool's API through the gateway.
-
-Built with Angular 21 (standalone components, signals, zoneless) using a feature-first, layered structure: each page under `features/` owns its `domain` (types), `application` (state/orchestration), `infrastructure` (API clients), and `components`/`pages` (UI), and never reaches into another feature. Cross-cutting app chrome — the sidebar, toolbar, phone bar, menu drawer, command palette, right sidebar, access, themes — lives in `shell/`; what several features use lives in `shared/`.
+How the code is laid out and the conventions a change follows. The README's [Working on homelab-ui](../README.md#working-on-homelab-ui) covers how it connects, running it locally, testing and releasing.
 
 ## Project structure
 
-```
+```text
 src/app/
-├── app.ts / app.routes.ts       -- bootstraps <app-layout>, declares the routes
-├── app.config.ts                -- the only place that lists the features (provideXxxFeature())
+├── app.ts / app.routes.ts       the shell and the routes, each lazy, guarded by requireAccess / requireAdmin
+├── app.config.ts                the only place that lists the features (provideXxxFeature())
 │
-├── shell/                       -- app chrome; knows the feature contract, never a feature
-│   ├── layout/                  -- sidebar + menu drawer + phone bar + toolbar + <router-outlet> + right panel + assistant drawer + palette
-│   ├── center/                  -- / : the sky globe (sky.ts: projection, zoom, layout of constellations; center-page: canvas, pointer, keys, idle-tour.ts)
-│   │   └── scenes/              -- the 3D styles, loaded with three.js only when chosen (center-scene.ts: the contract and CENTER_SCENES; scene-kit.ts: renderer, camera, names)
-│   ├── sidebar/                 -- ≥ 768 px: Today, Assistant, Map, the pages by section (Observe, Operate, Automate); folds to icons with [; folded, it opens over the page on hover (LayoutStore.sidebar)
-│   ├── toolbar/                 -- the ⌘K field; the page's settings and assistant buttons
-│   ├── command-palette/         -- ⌘K or /: pages, conversations, ask an assistant (COMMAND_SOURCES)
-│   ├── phone-bar/               -- < 768 px: menu, the page's title (PageChromeStore), search or new conversation
-│   ├── drawer/                  -- < 768 px: the menu sliding from the left; Pages (folded), then every conversation by day (ASSISTANT_PANEL.recent / remove)
-│   ├── appearance/              -- the themes, "Match my device", the Center style and the agent cast (settings modal and /appearance)
-│   ├── page-panel/              -- the page's settings, in a right side-pane (LayoutStore.panel)
-│   ├── assistant-drawer/        -- the assistant beside any page; its content comes from ASSISTANT_PANEL
-│   ├── feature-icon/            -- draws the icon a feature hands over
-│   ├── application/
-│   │   ├── homelab-features.ts  -- HOMELAB_FEATURES + provideHomelabFeature()
-│   │   ├── access.store.ts      -- what this person may open, from their role:<page> groups (admin: everything)
-│   │   ├── access.guard.ts      -- requireAccess('<page id>'), requireAgent, requireAdmin for the routes
-│   │   ├── apps.store.ts        -- the person's assistants (APP_SOURCES) and pages
-│   │   ├── navigation.store.ts  -- the sidebar's sections and which are folded
-│   │   ├── commands.ts          -- COMMAND_SOURCES, provideCommandSource(), CommandPaletteStore
-│   │   ├── shell-commands.ts    -- go to any page, change the theme
-│   │   ├── theme.store.ts       -- the theme: data-theme on <html>, device storage, account sync (THEME_ACCOUNT)
-│   │   ├── center-style.store.ts -- the Center style: device storage, account sync (CENTER_ACCOUNT)
-│   │   ├── assistant-panel.ts   -- ASSISTANT_PANEL + provideAssistantPanel(): what the drawer loads, where it hides
-│   │   ├── feature-status.store.ts  -- runs each feature's health check
-│   │   ├── homelab-resources.ts -- HOMELAB_RESOURCES + provideHomelabResource()
-│   │   ├── resource-status.store.ts -- runs each resource's status check
-│   │   ├── layout.store.ts      -- open/closed state of the right sidebar, the assistant, the phone menu and the sidebar (PaneState each)
-│   │   └── page-chrome.store.ts -- whatever the current page registered for the right panel, and its phone title
-│   ├── directives/              -- [appPagePanelContent], how a page fills the right panel
-│   └── domain/
-│       ├── homelab-feature.ts   -- HomelabFeature (a page the shell lists; hue, access, adminOnly), HUES
-│       ├── navigation.ts        -- NAV_SECTIONS, navSection(feature), the shell's icons
-│       ├── theme-preferences.ts -- ThemeId, ThemeChoice ('auto' or a theme), resolveTheme()
-│       ├── center-style.ts      -- CenterStyleId, CENTER_STYLES (Sky and the four 3D styles)
-│       ├── theme-catalog.json   -- generated by scripts/themes.mjs
-│       └── homelab-resource.ts  -- HomelabResource: has a status, nothing to open
+├── shell/                       app chrome; knows the feature contract, never a feature
+│   ├── layout/                  sidebar, menu drawer, phone bar, toolbar, <router-outlet>, right panel, assistant drawer, palette
+│   ├── center/                  / : the sky globe (sky.ts: projection, zoom, constellations; center-page: canvas, pointer, keys, idle tour)
+│   │   └── scenes/              the 3D styles (ferrofluid, atlas, starmap, contour), loaded with three.js only when chosen
+│   ├── sidebar/                 ≥ 768 px: Center, Today, Assistant, Agents, the pages by section; folds to icons with [
+│   ├── command-palette/         ⌘K or /: pages, conversations, ask an assistant (COMMAND_SOURCES)
+│   ├── phone-bar/, drawer/      < 768 px: the top bar, and the menu sliding from the left with the conversations
+│   ├── appearance/              themes, Match my device, the Center style and the agent cast
+│   ├── page-panel/              the page's settings in a right side pane
+│   ├── assistant-drawer/        the assistant beside a page; its content comes from ASSISTANT_PANEL
+│   ├── session-expired/         the "Your session has ended" dialog
+│   ├── application/             HOMELAB_FEATURES, access (store and guards), apps, navigation, commands, theme, cast,
+│   │                            Center style, layout, page chrome, feature status
+│   └── domain/                  HomelabFeature, navigation sections, themes, casts, Center styles
 │
-├── features/                    -- one folder per backend
-│   ├── today/                   -- / : the briefing (domain/briefing.ts), waiting, homelab numbers, recent conversations
-│   ├── map/                     -- /map (admins): the cluster's layout (domain/map-layout.ts) with live pod states
-│   ├── control-center/          -- the store behind Today's homelab numbers: alerts, gauges, warnings
-│   ├── people/                  -- /people, /people/new: accounts and page roles through /api/people (admins)
-│   ├── status/                  -- /status: every homelab-infra container, its state, links, connection
-│   ├── agent/                   -- /assistant: conversations (each with its agent), plans, commands, the drawer; /agents: the agents map (pages/agents-page: layout and links; components/agent-scene; domain/agent-activity: moods, delegations)
-│   ├── tasker/                  -- /tasker: card canvas from the card catalog, split panes, containers; /tasker/workflows, /tasker/events, /tasker/admin; everything via tasker-service
-│   ├── notifications/           -- notification-service's API, for the Events page (no page of its own)
-│   ├── grafana/                 -- /dashboards/:id: Grafana's dashboards as panel lists (domain/dashboards.ts)
-│   ├── prometheus/              -- /metrics: PromQL, targets, rules
-│   ├── loki/                    -- /logs: LogQL, labels, live
-│   ├── tempo/                   -- /traces: search and waterfall
-│   ├── kafka-ui/                -- /kafka: Kafka UI's REST API (topics, messages, groups)
-│   ├── alloy/                   -- /pipeline: Alloy's components
-│   ├── llm/                     -- /models: llama-swap (models, load/unload, logs, prompt)
-│   ├── mcp-inspector/           -- /tools: agent-toolbox over MCP (infrastructure/api/mcp-client.service.ts)
-│   ├── account/                 -- /account: Keycloak's account API
-│   ├── kubernetes/              -- /kubernetes (admins): resources, actions, YAML, logs, exec shell (xterm)
-│   ├── platform/                -- /platform: links to each platform UI, read from /platform.json (PORTAL_LINKS)
-│   └── infrastructure/          -- the menu's Infrastructure section (PostgreSQL, MongoDB, Kafka), from Prometheus
+├── features/                    one folder per app the UI talks to
+│   ├── today/                   /today: the briefing (domain/briefing.ts), waiting plans, recent conversations
+│   ├── agent/                   /assistant: conversations, plans, progress, the drawer; /agents: the live map
+│   │                            (components/agent-scene, one file per cast); calls agent-<name> at /api/agents/<name>
+│   ├── tasker/                  /tasker: the card canvas (Rete), /tasker/workflows, /tasker/events, /tasker/admin; tasker-service
+│   ├── notifications/           notification-service's API, for Tasker's Events (no page of its own)
+│   ├── kitchen/                 /kitchen, /kitchen/recipes, /kitchen/ingredients; kitchen-atelier
+│   ├── issues/                  /issues: report with a screenshot, the list by status; portal-service
+│   └── platform/                /platform: the links of /platform.json (PORTAL_LINKS)
 │
 └── shared/
-    ├── domain/log-line.ts       -- a log line and its level, from Loki
-    ├── infrastructure/
-    │   ├── homelab-server.json  -- the server for `npm start` ("http://<your-server>")
-    │   ├── homelab-server.ts    -- builds every backend address; API_ROUTING, isReachable()
-    │   ├── gateway-session.ts   -- the signed-in account, isAdmin() (realm role admin), sign-out, session watch
-    │   ├── gateway-api.ts       -- fetch for /api/<tool>: X-Homelab-Request, timeouts, 401 → sign in, error text
-    │   ├── prometheus-query.service.ts  -- value(), vector(), range(); seriesName()
-    │   ├── loki-query.service.ts        -- labels, values, query_range (lines or series)
-    │   └── connection-settings* -- a host saved in Settings → Connectors
-    ├── ui/
-    │   ├── charts/              -- time-series chart, sparkline, gauge; chart-format.ts (units, ticks, colours)
-    │   ├── time-range/          -- 15 min … 7 d picker and timeWindow()
-    │   └── page-header/         -- coloured capitals with the page's icon, title, summary, actions
-    ├── pipes/ utils/
+    ├── domain/                  PersonPreferences
+    ├── infrastructure/          OidcSession (sign-in, roles, groups), HomelabApi (token, timeouts, errors),
+    │                            PortalConfig (/config.json), PreferencesApi (portal-service /v1/me/preferences)
+    └── ui/                      side-pane, page-header, delete-button, scroll-lock, swarm-avatar
 ```
+
+Each feature keeps `domain` (types and pure rules), `application` (signal stores), `infrastructure` (API clients on `HomelabApi`), and `components`/`pages`. A layer exists only when it holds something.
 
 **Side panels.** `shared/ui/side-pane/` has `PaneState` (pinned, peeking, width, saved under `<key>.pinned` and `<key>.width`; `hover(true|false)` opens after 90 ms and closes 320 ms after the pointer leaves) and `<app-side-pane side="left|right" [state]>`, which draws the panel, the hover edge, the resize grip (drag, arrow keys, double-click to reset) and, on a phone, an overlay with a shade. The sidebar, the page settings and the Assistant's conversations all use it. On the phone, a page can set `PageChromeStore.titleMenu` to make the top bar's title a menu button (Assistant uses it for the assistant picker).
 
 **Agent progress.** agent-runtime's stream has a `progress` event whose content is JSON (`kind` plan, tool or agent; `path` of the agents between the one asked and the one working; plan `steps`; tool `callId`, `name`, `state`, `detail`). `features/agent/domain/agent-progress.ts` folds them into a tree per answer (`applyProgress`, `settle` when the answer ends), kept with the message; `components/agent-progress` draws it recursively: the agent's own plan and tools, then a card per agent it delegated to.
 
-**Charts.** `shared/ui/charts/time-series-chart` draws SVG and handles its own zoom: a `view` signal (`x0`, `x1`, optional `y0`, `y1`) overrides the data bounds; drag in the plot brushes a box, the axis gutters zoom (wheel) and pan (drag), ⌘/Ctrl + wheel or a pinch zooms time, double-click resets. Lines are clipped to the plot.
-
 **Delete buttons.** `shared/ui/delete-button` is the bin (or double bin with `[all]`) that turns red with a ✓ on the first tap and emits `confirmed` on the second; its host gets `delete-button-host--confirm` while it waits.
 
 **Themes.** `scripts/themes.mjs` (`npm run themes`) holds the ten themes' tokens (six Everyday, four Storybook) and writes `src/styles/_themes.scss` and `theme-catalog.json`; it refuses any text colour below 4.5:1. Each theme sets `--surface`, `--surface-side`, `--surface-raised`, `--surface-hover`, `--text`, `--text-muted`, `--border`, `--card-border`, `--accent`, `--mono` (addresses), `--font-sans`, `--font-mono`, and per app colour (`orange`, `teal`, `indigo`, `purple`, `blue`, `green`, `rose`, `amber`, `slate`) `--hue-<name>` and `--hue-<name>-soft`. Put `class="hue-<name>"` on an element to use `--h` and `--h-soft` inside it; `.hl-cap` (coloured capitals), `.hl-list`/`.hl-list__row`, `.hl-dot` and `.hl-addr` are the shared pieces. `--row` and `--control` are 2 rem with a mouse and 2.75 rem on touch (`pointer: coarse`). Storybook themes also set skin tokens: `--page-texture`, `--card-texture`, `--card-frame`, `--side-texture`, `--side-*` colours for the sidebar and menu, `--font-display` (`.hl-display`), `--font-caps`, `--cap-*` (`.hl-cap`), `--flourish` (`.hl-flourish`, the ornament under titles), `--btn-*` and `--radius-card`; every theme writes them all, so a nested `data-theme` never inherits another theme's skin. The shapes tokens cannot express (cut corners, wax seal, gilt sidebar line) are in `src/styles/_skins.scss`. Fonts are bundled from `@fontsource` (Geist, Geist Mono, Atkinson Hyperlegible, Quicksand, Fraunces, Cinzel, Cinzel Decorative, IM Fell English, EB Garamond, Cormorant Garamond, Pinyon Script, Marcellus).
 
-Global classes for tool pages live in `src/styles.scss` under `.hl-*`: `hl-page`, `hl-card`, `hl-grid`, `hl-row`, `hl-btn` (`--primary`, `--danger`, `--small`), `hl-input`, `hl-field`, `hl-tabs`/`hl-tab`, `hl-table`, `hl-badge` (`--ok`, `--warn`, `--bad`, `--muted`), `hl-pre`, `hl-error`, `hl-empty`, `hl-stat`. Chart colours are `--chart-1` … `--chart-8` .
+Global classes for tool pages live in `src/styles.scss` under `.hl-*`: `hl-page`, `hl-card`, `hl-grid`, `hl-row`, `hl-btn` (`--primary`, `--danger`, `--small`), `hl-input`, `hl-field`, `hl-tabs`/`hl-tab`, `hl-table`, `hl-badge` (`--ok`, `--warn`, `--bad`, `--muted`), `hl-pre`, `hl-error`, `hl-empty`, `hl-stat`.
 
-## Backend addresses
+## Preferences
 
-Every address is built from `shared/infrastructure/homelab-server.json` and the feature's own JSON:
-
-| Feature JSON                             | Address                          |
-| ---------------------------------------- | -------------------------------- |
-| `{ "port": <port>, "subpath": null }`    | `http://<your-server>:<port>`    |
-| `{ "port": <port>, "subpath": "ui" }`    | `http://<your-server>:<port>/ui` |
-| `{ "port": null, "subpath": "grafana" }` | `http://<your-server>/grafana`   |
-
-`healthPath` (optional) is what the status dot calls. The files are compiled in: rebuild after changing them.
-
-**Behind the gateway.** In production the UI is served by homelab-infra's gateway (Caddy + Keycloak + oauth2-proxy), so the browser only ever talks to one HTTPS origin:
-
-| JSON field                | Production build (`API_ROUTING = 'gateway'`)                                   | `npm start` (`'direct'`)        |
-| ------------------------- | ------------------------------------------------------------------------------ | ------------------------------- |
-| `api` (e.g. `/api/agent`) | API calls go to `/api/agent/…` on the same origin, signed-in cookie included   | `http://<your-server>:<port>/…` |
-| `healthPath`              | Status dots call `/api/health/<key>` and trust its status code                 | `no-cors` probe of the port     |
-| `port` / `subpath`        | Links to a tool's own address (Keycloak's password page, the agent's API docs) | `http://<your-server>:<port>`   |
-
-In production the server address is the page's own host (`HOMELAB_SERVER_URL` follows `location`), unless a host is saved in Settings → Connectors; `homelab-server.json` is only used by `npm start`.
-
-`OidcSession` (`shared/infrastructure/oidc-session.ts`) signs in with Keycloak by the authorization code flow with PKCE, and keeps the sign-in in the tab's session storage. At start-up: a valid sign-in is used; an expired one is renewed with its refresh token; with neither, the browser goes to Keycloak at once, which sends it straight back while its Keycloak session lasts. It never uses a hidden iframe: the portal's Content-Security-Policy does not allow framing Keycloak. When a renewal fails, the shell shows a "Your session has ended" dialog and only starts a new sign-in when you click it. Tasker keeps unsaved canvases per account (`homelab-ui.tasker.canvases.<account>`).
-
-What the UI calls must exist on the gateway (homelab-infra's `gateway/caddy/Caddyfile`):
-
-- a new API: an `api` path in its JSON **and** a route under `/api/`, limited to the paths the page calls;
-- a page that changes things: send them with `GatewayApi` (it adds `X-Homelab-Request: 1`) and give the route `import no_cross_site_writes`; admin-only changes also `import admin_only <matcher>`;
-- a new health check: `import health_route <key> <service>:<port> <path>` under `/api/*`;
-- a page that can be given to someone: an `access: '<kind>:<name>'` on its feature, `canMatch: [requireAccess('<kind>:<name>')]` on its route, the id in homelab-infra's `gateway/keycloak/pages.txt`, and `import page_access * role:admin,role:<kind>:<name>` on its API routes.
-
-**Previewing a non-admin locally.** With `npm start` (direct mode) you are an admin. Save groups in the browser console to see the app as someone else, then reload: `localStorage.setItem('homelab-ui.preview-groups', JSON.stringify(['role:agent:kitchen', 'role:agent:travel']))`; remove the key to be admin again. People then uses preview data, since only the gateway reaches Keycloak.
-
-Tasker runs nothing in the browser and knows no card kind by heart: the palette and the inspector's fields come from `GET /v1/cards` (each field's type, default, choices and when it shows). **Run** runs the saved workflow when it has no unsaved change, otherwise the canvas as a draft, and polls the run until it settles; tasker-service runs the cards (Code cards are Python, run in its sandbox). A new card kind on the server shows up in the palette with no UI change; give it an icon in `card-appearance.ts` if the fallback square is not enough.
-
-To try the UI against a backend running on your own machine, set `homelab-server.json` to `http://localhost` and the feature's `port` to the one your backend listens on. Every other feature then points to `localhost` too, so their status shows offline unless they run locally. Don't commit these edits.
-
-## Runtime configuration
-
-The image reads its settings from the environment when it starts; nginx serves them as files.
-
-| Variable         | Served as                 | What                                                                 |
-| ---------------- | ------------------------- | -------------------------------------------------------------------- |
-| `OIDC_ISSUER`    | `/config.json` `issuer`   | the Keycloak realm, e.g. `https://keycloak.<tailnet>/realms/homelab` |
-| `OIDC_CLIENT_ID` | `/config.json` `clientId` | the public Keycloak client, `portal`                                 |
-| `PORTAL_LINKS`   | `/platform.json`          | the Platform page's links, a JSON list (default `[]`)                |
-
-Each entry of `PORTAL_LINKS` has a `label`, an `https` `url`, a `group` (links are grouped in their order), and optionally a `description` and `adminOnly: true` (shown to `homelab-admins` only):
-
-```json
-[
-  {
-    "label": "Grafana",
-    "url": "https://grafana.<tailnet>",
-    "group": "Observability",
-    "description": "Dashboards, logs and traces"
-  }
-]
-```
-
-nginx returns the value as written, so it must not contain `'`, `$` or `\`. homelab-infra sets it from its `apps.homelab-ui` values. A link that can't be read leaves the page with an error and no links.
-
-## Development
-
-| To…                                                                                                                               | make                               | Raw command                                                                                                                  |
-| --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Install dependencies                                                                                                              | `make install`                     | `npm install`                                                                                                                |
-| Dev server at `http://localhost:4200` (direct to the ports in `homelab-server.json`, no sign-in; the Status page shows _Unknown_) | `make run`                         | `npx ng serve`                                                                                                               |
-| Tests (vitest)                                                                                                                    | `make test`                        | `npx ng test --watch=false`                                                                                                  |
-| Format check / fix                                                                                                                | `make lint` / `make fix`           | `npx prettier --check .` / `npx prettier --write .`                                                                          |
-| Type check                                                                                                                        | `make typecheck`                   | `npx tsc -p tsconfig.app.json --noEmit`                                                                                      |
-| All checks                                                                                                                        | `make check`                       | lint + typecheck + test                                                                                                      |
-| Production build to `dist/homelab-ui`                                                                                             | `make build`                       | `rm -rf dist && npx ng build`                                                                                                |
-| Local image                                                                                                                       | `make docker_build`                | `docker build -f devops/docker/Dockerfile -t homelab-ui:local .`                                                             |
-| Publish a test image (releases: git tag, see below)                                                                               | `make docker_publish [TAG=manual]` | `docker buildx build --platform linux/amd64,linux/arm64 -f devops/docker/Dockerfile -t toufik142/homelab-ui:manual --push .` |
-
-`npm start` calls the backends directly on their ports, without the gateway, from a machine on the tailnet: the Agent page and the assistant work against the server's agent-runtime (`http://<your-server>:8000`). The tool pages, PostgREST and the `/api/health` routes exist only behind the gateway, so they need the deployed UI (`https://<server>.<tailnet>.ts.net/`) or a pre-release image deployed with `helmfile -l name=homelab-ui apply --set image.tag=X.Y.Z-rc.N` in homelab-infra.
-
-## Releasing
-
-The server runs homelab-ui as a Helm release: the chart `oci://ghcr.io/s-toufik/charts/homelab-ui` (kube-charts' `app` chart with [`devops/helm/values.yml`](../devops/helm/values.yml) built in) and the image `toufik142/homelab-ui`, both at the version of a git tag.
-
-1. `make check`, merge to `main`.
-2. Tag the release:
-   ```bash
-   git tag v1.4.0
-   git push origin v1.4.0
-   ```
-3. GitHub Actions: RELEASE TARGET says `release`, PUBLISH (image `1.4.0`) and CHART (chart `1.4.0`) are green.
-4. In homelab-infra: `apps.homelabUi: 1.4.0` in `environments/versions.yaml`; on the server `make apply R=homelab-ui` (homelab-infra's DevOps guide, Release an app).
-5. Open `https://<server>/status` and reload.
-
-Only a tag on `main` makes a release. A tag only on `develop` is a pre-release, `vX.Y.Z-rc.N`: it publishes the image `X.Y.Z-rc.N` and moves `dev` to it, with no chart, so the server never runs it. A tag on `main` also moves `latest`. Pushes to `develop` and `main` publish nothing. RELEASE TARGET, the same job as in the other repositories with this pipeline, refuses a tag on neither branch, a pre-release on `main` and a final version only on `develop`.
-
-Ports, probes, resources and env variables are in `devops/helm/values.yml`; the next release carries a change there to the server.
-
-`make docker_publish` pushes `manual` (or `TAG=…`; never `latest` or `dev`, which CI moves to the last release and pre-release) from a Mac for both `linux/amd64` and `linux/arm64`: built with plain `docker build` on a Mac, an image would be arm64 only and fail on an x86-64 server with `exec format error`. The Dockerfile builds the static files once on the builder's own platform (`--platform=$BUILDPLATFORM`), then copies them into an nginx image for each target.
-
-## Pre-commit hooks
-
-`.pre-commit-config.yaml` runs typecheck, format-check, and tests before each commit and push. `pre-commit` itself is a standalone tool, not an npm package, so install it once, globally:
-
-```bash
-pipx install pre-commit   # or: brew install pre-commit / pip install pre-commit
-```
-
-Then wire it into this repo (or just run `make hooks`):
-
-```bash
-pre-commit install --hook-type pre-commit --hook-type pre-push
-```
-
-Run it manually against everything at any time:
-
-```bash
-pre-commit run --all-files
-```
+The theme, the Center style, the cast and the assistant's settings are one `PersonPreferences` on portal-service (`GET` and `PATCH /api/portal/v1/me/preferences`). The stores apply the device's last choice at once (`preferences-cache.ts`), then the account's when it arrives, and send each change as a `PATCH` of that field only. A new preference is a field in `PersonPreferences`, in `PreferencesApi`'s field map, and a column in portal-service.
 
 ## Answer details
 
@@ -236,141 +75,62 @@ To show a new detail, add it to the agent's metadata: it appears under the arrow
 
 ## Adding a page
 
-Worked example: adding a `Metrics` page. Substitute your own name throughout (route path, feature id, folder name).
+The README's [Add a page](../README.md#add-a-page) lists the steps. The details:
 
-### 1. Scaffold the feature folder
+- **The page component** fills the space the shell gives it:
 
-```
-src/app/features/metrics/
-├── domain/
-├── application/
-├── infrastructure/     (only if the page talks to a backend)
-├── components/         (only once you have more than one presentational piece)
-└── pages/metrics-page/
-```
+  ```scss
+  :host {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    width: 100%;
+  }
+  ```
 
-Skip any of `domain`/`application`/`infrastructure` the page doesn't need yet — `alloy` has no `application`. Add a layer only when it actually has something to hold; an empty folder documents nothing.
+  A page wraps its content in `<div class="hl-page">` and starts with `<app-page-header>`.
 
-### 2. Build the page component
+- **The feature registration** (`features/<name>/<name>.feature.ts`):
 
-```ts
-// features/metrics/pages/metrics-page/metrics-page.ts
-import { Component } from '@angular/core';
+  ```ts
+  export function provideNotesFeature(): Provider[] {
+    return [
+      provideHomelabFeature(() => ({
+        id: 'notes',
+        hue: 'teal',
+        access: 'app:notes',
+        label: 'Notes',
+        description: 'Write and share notes.',
+        category: 'Life',
+        color: '#0d9488',
+        icon: ['M4 4h16v16H4z', 'M8 8h8M8 12h8M8 16h5'],
+        entry: { kind: 'page', path: '/notes' },
+      })),
+    ];
+  }
+  ```
 
-@Component({
-  selector: 'app-metrics-page',
-  imports: [],
-  templateUrl: './metrics-page.html',
-  styleUrl: './metrics-page.scss',
-})
-export class MetricsPage {}
-```
+  `category` gives the section: `Automation` → Automate, `Life` → Life, anything else → Operate. `checkHealth` (optional) makes the app count in the admins' summary on Today.
 
-Give the page's `:host` this shape so it fills the space the shell gives it (see `agent-page.scss`); a tool page wraps its content in `<div class="hl-page">` and starts with `<app-page-header>`:
+- **The route** is lazy, so a page never grows the main bundle:
 
-```scss
-:host {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-  height: 100%;
-  width: 100%;
-}
-```
+  ```ts
+  {
+    path: 'notes',
+    canMatch: [requireAccess('app:notes')],
+    loadComponent: () => import('./features/notes/pages/notes-page/notes-page').then((m) => m.NotesPage),
+  },
+  ```
 
-### 3. Register the route
-
-```ts
-// app.routes.ts
-{
-  path: 'metrics',
-  loadComponent: () =>
-    import('./features/metrics/pages/metrics-page/metrics-page').then((m) => m.MetricsPage),
-},
-```
-
-Lazy (`loadComponent`) keeps each page its own bundle chunk — a new page never grows the main bundle.
-
-### 4. Register the feature
-
-The sidebar, the phone menu and ⌘K list registered features. Add a registration next to the page:
-
-```ts
-// features/metrics/metrics.feature.ts
-export function provideMetricsFeature(): Provider {
-  return provideHomelabFeature(() => ({
-    id: 'metrics',
-    label: 'Metrics',
-    description: 'Host and container metrics.',
-    category: 'Observability',
-    hue: 'amber',
-    access: 'page:metrics',
-    icon: ['M4 20V10M10 20V4M16 20v-7M22 20H2'],
-    entry: { kind: 'page', path: '/metrics' },
-  }));
-}
-```
-
-and list it in `app.config.ts` (`provideMetricsFeature()`). If the page talks to a backend, give it `infrastructure/metrics.json` (with `api`), an API service on `GatewayApi`, and a `checkHealth` (see `features/kafka-ui`). `hue` is its colour in every theme; `access` is the page id a person must have (leave it out for a page everyone gets); `adminOnly: true` keeps it for admins only, never grantable.
-
-### 5. Give it a right-sidebar panel (optional)
-
-Only do this if the page has settings/controls that belong in the right sidebar. Wrap that content in `<ng-template appPagePanelContent>` inside the page's own template:
-
-```html
-<!-- metrics-page.html -->
-<ng-template appPagePanelContent>
-  <app-metrics-settings />
-</ng-template>
-
-<div class="metrics-page">... the page's main content ...</div>
-```
-
-```ts
-import { PagePanelContentDirective } from '@shell/directives/page-panel-content.directive';
-
-@Component({
-  imports: [PagePanelContentDirective /* , ... */],
-  // ...
-})
-export class MetricsPage {}
-```
-
-That's the entire contract: register the template, and the shell shows/hides the right sidebar and its mobile toggle automatically. Skip this step and the page simply has no right sidebar — that's how `status` and the tool pages work.
-
-### 6. Verify
-
-`make run`, open `http://localhost:4200`: the new page appears in the sidebar (its section comes from its category) and in ⌘K, `/metrics` routes to it, the assistant button shows at the bottom right, and (if step 5 was done) its settings show in the right sidebar.
+- **A right-side panel** (optional): wrap the page's settings in `<ng-template appPagePanelContent>` in its own template and import `PagePanelContentDirective`; the shell shows the panel and its phone toggle. Without it the page has no right panel.
+- **Check it:** `HOMELAB_URL=https://homelab.<tailnet> make start`, then the page shows in the sidebar, on Center and in ⌘K, and its route opens it.
 
 ## The assistant drawer
 
-The agent feature registers the drawer's content with `provideAssistantPanel({ load, hiddenOn: ['/agent'] })` in `agent.feature.ts`; the shell loads it lazily the first time the drawer opens. The drawer shows `features/agent/components/assistant`, which uses the same root `AgentStore` as the Agent page, so both show one conversation. To hide the drawer on another page, add its path to `hiddenOn`.
-
-## Charts
-
-`app-time-series-chart` takes `series` (`{ name, points: [ms, value][] }[]`), a `unit` (`number`, `percent`, `ratio`, `bytes`, `bytesPerSecond`, `seconds`, `perSecond`, `celsius`), `height`, `area`, `min` and `max`; it draws the axes, a tooltip, a legend that hides a series on click, and breaks lines where data is missing. `app-sparkline` and `app-gauge` cover the small ones. A Prometheus range is `PrometheusQueryService.range(expr, start, end, step)` with `timeWindow(rangeId)` from `ui/time-range`.
-
-## Adding a container to the Status page
-
-Every container homelab-infra runs has an entry in `STACK_SERVICES` (`features/status/domain/stack-services.ts`):
-
-- `group` and `folder` — where it lives in homelab-infra (`observability/logs/loki`);
-- `check` — `{ kind: 'health', key }` for a container with an HTTP health endpoint (the gateway's `/api/health/<key>` route), or `{ kind: 'metric', query }` for one with only a Prometheus metric (`pg_up`, `kafka_brokers`, …);
-- `links` — `{ label, route }` for one of this UI's pages, or `{ label, port, path }` for a tool's own address;
-- `connection` (optional) — the address apps use, `{host}` replaced by the server's name.
-
-A new group is one more entry in `SERVICE_GROUPS` (`features/status/domain/stack-service.ts`).
-
-## Adding an infrastructure status
-
-For the menu's Infrastructure section (a service with nothing to open):
-
-1. Make sure Prometheus has a metric that is `1` or more while the service is up — usually from an exporter added in homelab-infra.
-2. Add an entry to `INFRASTRUCTURE_RESOURCES` (`features/infrastructure/domain/infrastructure-resources.ts`): `id`, `label`, `color`, and `upWhen`, the PromQL expression.
-
-A status from another source than Prometheus is a new feature registering its own `HomelabResource`.
+The agent feature registers the drawer's content with `provideAssistantPanel({ load, hiddenOn })` in `agent.feature.ts`; the shell loads it the first time the drawer opens. The drawer shows `features/agent/components/assistant`, on the same root `AgentStore` as the Assistant page, so both show one conversation. `hiddenOn` lists the pages without it (`/`, `/today`, `/assistant`, `/agents`, `/appearance`).
 
 ## Path aliases
 
-`@shell/*`, `@features/*`, `@shared/*` (see `tsconfig.json`) resolve to `src/app/shell`, `src/app/features`, `src/app/shared`. Use them for cross-boundary imports (a feature importing shell code, for instance); use relative imports for anything within the same feature.
+`@shell/*`, `@features/*` and `@shared/*` (see `tsconfig.json`) resolve to `src/app/shell`, `src/app/features` and `src/app/shared`. Use them across boundaries, and relative imports within one feature.
