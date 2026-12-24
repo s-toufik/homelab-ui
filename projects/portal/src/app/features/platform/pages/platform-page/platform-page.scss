@@ -1,0 +1,128 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.platform__search {
+  width: min(16rem, 100%);
+}
+
+.platform__groups {
+  margin-bottom: 1.25rem;
+}
+
+.platform__group + .platform__group {
+  margin-top: 1.75rem;
+}
+
+.platform__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.85rem;
+  font-family: var(--font-head);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.platform__count {
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.platform__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
+  gap: 0.85rem;
+}
+
+.platform__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  border-top: 3px solid var(--h, var(--accent));
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-float);
+  }
+}
+
+.platform__head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.platform__mark {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.7rem;
+  background: var(--h-soft, var(--surface-raised));
+  color: var(--h, var(--accent));
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.platform__names {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.platform__name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.platform__address {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.platform__admin {
+  margin-left: auto;
+  align-self: flex-start;
+}
+
+.platform__description {
+  flex: 1;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.platform__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .platform__card {
+    transition: none;
+
+    &:hover {
+      transform: none;
+    }
+  }
+}

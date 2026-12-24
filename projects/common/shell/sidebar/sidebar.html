@@ -1,0 +1,148 @@
+<nav
+  class="side"
+  [class.side--collapsed]="rail()"
+  [class.side--peek]="ui.sidebar.peeking()"
+  aria-label="Main"
+  (mouseenter)="ui.sidebar.hover(true)"
+  (mouseleave)="ui.sidebar.hover(false)"
+>
+  <div class="side__head">
+    <a class="side__brand" routerLink="/" [title]="rail() ? app.name : ''">
+      <span class="side__logo" aria-hidden="true"><i></i></span
+      ><span class="side__label">{{ app.name }}</span>
+    </a>
+    <button
+      type="button"
+      class="side__collapse"
+      [class.side__collapse--pin]="ui.sidebar.peeking()"
+      [attr.aria-pressed]="ui.sidebar.pinned()"
+      [attr.aria-label]="ui.sidebar.pinned() ? 'Fold the sidebar' : 'Keep the sidebar open'"
+      [title]="(ui.sidebar.pinned() ? 'Fold the sidebar' : 'Keep the sidebar open') + '  ['"
+      (click)="ui.toggleSidebar()"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M9 4v16" />
+      </svg>
+    </button>
+  </div>
+
+  <button type="button" class="side__item side__search" title="Search" (click)="palette.open()">
+    <app-feature-icon [paths]="icons.search" [size]="16" /><span class="side__label">Search</span>
+    <kbd class="side__kbd">⌘K</kbd>
+  </button>
+
+  @for (page of pinned(); track page.id) {
+    <a
+      class="side__item"
+      [routerLink]="page.path"
+      routerLinkActive="side__item--on"
+      [routerLinkActiveOptions]="{ exact: page.path === '/' }"
+      [title]="page.label"
+    >
+      <app-feature-icon [paths]="page.icon" [size]="16" /><span class="side__label">{{
+        page.label
+      }}</span>
+    </a>
+  }
+
+  <div class="side__scroll">
+    @for (entry of nav.sections(); track entry.section) {
+      @let closed = nav.collapsed().has(entry.section) && !rail();
+      <button
+        type="button"
+        class="side__group"
+        [attr.aria-expanded]="!closed"
+        (click)="nav.toggle(entry.section)"
+      >
+        <span class="side__label">{{ entry.section }}</span>
+        <span class="side__chevron" [class.side__chevron--closed]="closed">
+          <app-feature-icon [paths]="icons.chevron" [size]="12" />
+        </span>
+      </button>
+      @if (!closed) {
+        @for (page of entry.pages; track page.id) {
+          @if (page.kind === 'link') {
+            <a
+              class="side__item"
+              [href]="page.path"
+              [attr.target]="page.newTab ? '_blank' : null"
+              [attr.rel]="page.newTab ? 'noopener' : null"
+              [title]="page.label"
+            >
+              <app-feature-icon [paths]="page.icon" [size]="16" /><span class="side__label">{{
+                page.label
+              }}</span>
+            </a>
+          } @else {
+            <a
+              class="side__item"
+              [routerLink]="page.path"
+              routerLinkActive="side__item--on"
+              [title]="page.label"
+            >
+              <app-feature-icon [paths]="page.icon" [size]="16" /><span class="side__label">{{
+                page.label
+              }}</span>
+            </a>
+          }
+        }
+      }
+    }
+  </div>
+
+  @if (app.portalUrl; as portal) {
+    <a class="side__item" [href]="portal" title="Homelab">
+      <app-feature-icon [paths]="icons.portal" [size]="16" /><span class="side__label"
+        >Homelab</span
+      >
+    </a>
+  }
+  <a
+    class="side__item"
+    routerLink="/appearance"
+    routerLinkActive="side__item--on"
+    title="Appearance"
+  >
+    <app-feature-icon [paths]="icons.settings" [size]="16" /><span class="side__label"
+      >Appearance</span
+    >
+  </a>
+
+  <div class="side__account">
+    <button
+      type="button"
+      class="side__me"
+      aria-haspopup="menu"
+      [attr.aria-expanded]="menuOpen()"
+      [title]="name()"
+      (click)="menuOpen.set(!menuOpen())"
+    >
+      <span class="side__avatar" aria-hidden="true">{{ name().charAt(0).toUpperCase() }}</span>
+      <span class="side__label">{{ name() }}</span>
+    </button>
+    @if (menuOpen()) {
+      <button
+        type="button"
+        tabindex="-1"
+        aria-label="Close"
+        class="hl-dismiss side__backdrop"
+        (click)="menuOpen.set(false)"
+      ></button>
+      <div class="side__menu" role="menu">
+        <a role="menuitem" [href]="session.accountUrl" (click)="menuOpen.set(false)">Account</a>
+        <button type="button" role="menuitem" (click)="session.signOut()">Sign out</button>
+      </div>
+    }
+  </div>
+</nav>

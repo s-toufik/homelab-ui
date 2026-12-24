@@ -9,6 +9,7 @@ server {
     server_tokens off;
     root /usr/share/nginx/html;
     index index.html;
+    absolute_redirect off;
 
     expires $portal_expires;
     add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ${OIDC_ISSUER}/; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" always;
@@ -18,18 +19,39 @@ server {
 
     location = /config.json {
         default_type application/json;
-        return 200 '{"issuer":"${OIDC_ISSUER}","clientId":"${OIDC_CLIENT_ID}"}';
+        alias /tmp/portal/config.json;
     }
 
     location = /platform.json {
         default_type application/json;
-        return 200 '${PORTAL_LINKS}';
+        alias /tmp/portal/platform.json;
+    }
+
+    location = /map.json {
+        default_type application/json;
+        alias /tmp/portal/map.json;
     }
 
     location = /healthz {
         access_log off;
         default_type text/plain;
         return 200 'ok';
+    }
+
+    location = /tasker {
+        return 301 /tasker/;
+    }
+
+    location /tasker/ {
+        try_files $uri $uri/ /tasker/index.html;
+    }
+
+    location = /kitchen {
+        return 301 /kitchen/;
+    }
+
+    location /kitchen/ {
+        try_files $uri $uri/ /kitchen/index.html;
     }
 
     location / {
