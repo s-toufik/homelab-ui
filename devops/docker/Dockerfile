@@ -17,5 +17,6 @@ ENV PORTAL_LINKS=[]
 
 COPY --from=builder /app/dist/homelab-ui/browser /usr/share/nginx/html
 COPY devops/docker/default.conf.template /etc/nginx/templates/default.conf.template
+COPY --chmod=0755 devops/docker/40-portal-files.sh /docker-entrypoint.d/40-portal-files.sh
 
 EXPOSE 8080

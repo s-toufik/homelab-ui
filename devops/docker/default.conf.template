@@ -18,12 +18,12 @@ server {
 
     location = /config.json {
         default_type application/json;
-        return 200 '{"issuer":"${OIDC_ISSUER}","clientId":"${OIDC_CLIENT_ID}"}';
+        alias /tmp/portal/config.json;
     }
 
     location = /platform.json {
         default_type application/json;
-        return 200 '${PORTAL_LINKS}';
+        alias /tmp/portal/platform.json;
     }
 
     location = /healthz {

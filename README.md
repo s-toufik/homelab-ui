@@ -287,7 +287,7 @@ The UI is a static page served by nginx behind the portal's Ingress. The browser
 
 ### Runtime configuration
 
-The image reads its settings from the environment when it starts; nginx serves them as files.
+The image reads its settings from the environment when it starts: `40-portal-files.sh` writes them to `/tmp/portal/`, and nginx serves those files as they are.
 
 | Variable         | Served as                 | What                                                            |
 | ---------------- | ------------------------- | --------------------------------------------------------------- |
@@ -295,7 +295,7 @@ The image reads its settings from the environment when it starts; nginx serves t
 | `OIDC_CLIENT_ID` | `/config.json` `clientId` | the public Keycloak client, `portal`                            |
 | `PORTAL_LINKS`   | `/platform.json`          | the Platform page's links, a JSON list (default `[]`)           |
 
-Each `PORTAL_LINKS` entry has a `label`, an `https` `url`, a `group`, and optionally a `description` and `adminOnly: true`. nginx returns the value as written, so it must not contain `'`, `$` or `\`. homelab-infra sets it in its apps registry.
+Each `PORTAL_LINKS` entry has a `label`, an `https` `url`, a `group`, and optionally a `description` and `adminOnly: true`. homelab-infra sets it in its apps registry.
 
 ### Run it locally
 
