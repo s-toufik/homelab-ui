@@ -1,15 +1,17 @@
 .DEFAULT_GOAL := help
 
+APP ?= portal
+
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
 install: ## Install the dependencies
 	npm ci
 
-start: ## Serve the portal on localhost:4200, against HOMELAB_URL
-	npm start
+start: ## Serve APP (portal, tasker or kitchen) on localhost:4200, against HOMELAB_URL
+	npx ng serve $(APP)
 
-build: ## Build the portal into dist/
+build: ## Build the three apps into dist/
 	npm run build
 
 format: ## Format every file

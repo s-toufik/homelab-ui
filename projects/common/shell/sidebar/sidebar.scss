@@ -1,0 +1,325 @@
+:host {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  :host {
+    position: relative;
+    z-index: 3;
+    display: block;
+    width: calc(3.6rem + var(--safe-left));
+    flex-shrink: 0;
+    transition: width 0.2s ease;
+  }
+
+  :host(.sidebar--pinned) {
+    width: calc(15rem + var(--safe-left));
+  }
+}
+
+.side--peek {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: calc(15rem + var(--safe-left));
+  box-shadow: var(--shadow-float);
+  animation: side-peek 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes side-peek {
+  from {
+    width: calc(3.6rem + var(--safe-left));
+  }
+}
+
+.side__collapse--pin {
+  color: var(--accent);
+}
+
+.side__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.side__collapse {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+}
+
+.side__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side--collapsed {
+  padding-left: calc(0.45rem + var(--safe-left));
+  padding-right: 0.45rem;
+
+  .side__head {
+    flex-direction: column;
+  }
+
+  .side__label,
+  .side__chevron {
+    display: none;
+  }
+
+  .side__brand,
+  .side__item,
+  .side__me {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .side__group {
+    height: 1px;
+    margin: 0.7rem 0.4rem;
+    padding: 0;
+    background: var(--border);
+    pointer-events: none;
+  }
+
+  .side__menu {
+    left: 0;
+    right: auto;
+    width: 10rem;
+  }
+}
+
+.side {
+  --surface: var(--side-bg);
+  --surface-side: var(--side-bg);
+  --surface-raised: var(--side-active);
+  --surface-hover: var(--side-hover);
+  --text: var(--side-text);
+  --text-muted: var(--side-muted);
+  --border: var(--side-border);
+  --accent: var(--side-accent);
+  --on-accent: var(--side-on-accent);
+
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  height: 100%;
+  padding: calc(0.75rem + var(--safe-top)) 0.6rem 0.6rem calc(0.6rem + var(--safe-left));
+  border-right: var(--border-width) solid var(--border);
+  background: var(--side-texture, none) var(--side-bg);
+}
+
+.side__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: 2.25rem;
+  padding: 0 0.5rem;
+  min-width: 0;
+  color: var(--text);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.side__logo {
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 0.4rem;
+  background: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  i {
+    width: 0.65rem;
+    height: 0.2rem;
+    border-radius: 2px;
+    background: var(--surface-side);
+    box-shadow: 0 0.3rem 0 var(--surface-side);
+    transform: translateY(-0.15rem);
+  }
+}
+
+.side__item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: var(--row);
+  padding: 0 0.6rem;
+  border-radius: 0.45rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+}
+
+.side__item--on {
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: 0 0 0 var(--border-width) var(--border);
+}
+
+.side__search {
+  width: 100%;
+  border: var(--border-width) solid var(--border);
+  background: var(--surface-raised);
+  font: inherit;
+  cursor: text;
+}
+
+.side__kbd {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  padding: 0.05rem 0.35rem;
+  border: var(--border-width) solid var(--border);
+  border-radius: 0.3rem;
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.side--collapsed .side__kbd {
+  display: none;
+}
+
+.side__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-bottom: 0.75rem;
+  scrollbar-width: none;
+}
+
+.side__group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.9rem;
+  padding: 0.25rem 0.6rem;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.side__chevron {
+  display: flex;
+  transition: transform 0.15s;
+}
+
+.side__chevron--closed {
+  transform: rotate(-90deg);
+}
+
+.side__account {
+  position: relative;
+  margin-top: 0.4rem;
+}
+
+.side__me {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-hover);
+  }
+}
+
+.side__avatar {
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.side__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+}
+
+.side__menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 0.4rem);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  padding: 0.3rem;
+  border: var(--card-border);
+  border-radius: 0.6rem;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-float);
+
+  a,
+  button {
+    display: flex;
+    align-items: center;
+    min-height: var(--row);
+    padding: 0 0.6rem;
+    border: 0;
+    border-radius: 0.4rem;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.85rem;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--surface-hover);
+    }
+  }
+}

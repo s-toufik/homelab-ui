@@ -1,0 +1,118 @@
+:host {
+  display: block;
+  height: 100dvh;
+  width: 100%;
+}
+
+.layout {
+  position: relative;
+  display: flex;
+  height: 100%;
+  width: 100%;
+  background: var(--surface);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.layout__main {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--surface);
+  background-image: var(--page-texture, none);
+}
+
+.layout__shade {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  border: 0;
+  background: rgb(0 0 0 / 35%);
+  cursor: pointer;
+}
+
+.layout__tool.layout__tool--phone {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  background: transparent;
+}
+
+@media (max-width: 767px) {
+  :host {
+    height: auto;
+    min-height: 100dvh;
+    --drawer-width: min(82vw, 20rem);
+  }
+
+  .layout {
+    display: block;
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+
+  .layout__main {
+    min-height: 100dvh;
+    transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .layout:not(.layout--drawer) app-drawer {
+    visibility: hidden;
+    transition: visibility 0s linear 0.28s;
+  }
+
+  .layout--drawer {
+    height: 100dvh;
+    overflow: hidden;
+
+    .layout__main {
+      transform: translateX(var(--drawer-width));
+      border-left: var(--border-width) solid var(--border);
+      box-shadow: -12px 0 30px -12px rgb(0 0 0 / 40%);
+    }
+  }
+
+  .layout__content {
+    flex: none;
+    display: block;
+  }
+}
+
+.layout__content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-right: var(--safe-right);
+  transition: padding-right 0.22s ease;
+}
+
+.layout__tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  padding: 0;
+  border: var(--border-width) solid var(--border);
+  border-radius: 0.55rem;
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text);
+  }
+}
+
+@media (pointer: coarse) {
+  .layout__tool {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}

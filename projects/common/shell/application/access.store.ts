@@ -1,0 +1,28 @@
+import { Injectable, computed, inject } from '@angular/core';
+import { OidcSession } from '@shared/infrastructure/oidc-session';
+import type { HomelabFeature } from '../domain/homelab-feature';
+import { HOMELAB_FEATURES } from './homelab-features';
+
+@Injectable({ providedIn: 'root' })
+export class AccessStore {
+  private readonly session = inject(OidcSession);
+  private readonly all = inject(HOMELAB_FEATURES, { optional: true }) ?? [];
+
+  readonly isAdmin = this.session.isAdmin;
+  readonly granted = computed(() => new Set(this.session.roles()));
+
+  readonly features = computed(() =>
+    this.all.filter((feature) => feature.listed !== false && this.canUse(feature)),
+  );
+
+  can(access: string | undefined): boolean {
+    if (this.isAdmin()) return true;
+    return access === undefined || this.granted().has(access);
+  }
+
+  canUse(feature: Pick<HomelabFeature, 'access' | 'adminOnly'>): boolean {
+    if (this.isAdmin()) return true;
+    if (feature.adminOnly) return false;
+    return this.can(feature.access);
+  }
+}

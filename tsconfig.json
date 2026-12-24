@@ -15,9 +15,8 @@
     "module": "preserve",
     "baseUrl": ".",
     "paths": {
-      "@shell/*": ["src/app/shell/*"],
-      "@features/*": ["src/app/features/*"],
-      "@shared/*": ["src/app/shared/*"]
+      "@shell/*": ["projects/common/shell/*"],
+      "@shared/*": ["projects/common/shared/*"]
     }
   },
   "angularCompilerOptions": {

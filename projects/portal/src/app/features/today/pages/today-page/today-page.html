@@ -1,0 +1,30 @@
+<div class="today">
+  <div class="today__column">
+    <header>
+      <span class="today__date">{{ date }}</span>
+      <h1 class="today__hello hl-display hl-flourish">{{ hello() }}</h1>
+      <p class="today__brief">{{ brief() }}</p>
+    </header>
+
+    @if (apps().length) {
+      <section class="hue-blue" aria-labelledby="today-apps">
+        <h2 class="hl-cap" id="today-apps">Your apps</h2>
+        <div class="hl-list">
+          @for (app of apps(); track app.id) {
+            <a
+              class="hl-list__row"
+              [href]="app.path"
+              [attr.target]="app.newTab ? '_blank' : null"
+              [attr.rel]="app.newTab ? 'noopener' : null"
+            >
+              <span class="today__text">
+                <span class="today__title">{{ app.label }}</span>
+                <span class="today__meta">{{ app.tagline }}</span>
+              </span>
+            </a>
+          }
+        </div>
+      </section>
+    }
+  </div>
+</div>

@@ -6,22 +6,39 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "homelab-ui": {
+    "common": {
+      "projectType": "library",
+      "root": "projects/common",
+      "sourceRoot": "projects/common",
+      "prefix": "app",
+      "architect": {
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "buildTarget": "portal:build:development",
+            "tsConfig": "projects/common/tsconfig.spec.json"
+          }
+        }
+      }
+    },
+    "portal": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
           "style": "scss"
         }
       },
-      "root": "",
-      "sourceRoot": "src",
+      "root": "projects/portal",
+      "sourceRoot": "projects/portal/src",
       "prefix": "app",
       "architect": {
         "build": {
           "builder": "@angular/build:application",
           "options": {
-            "browser": "src/main.ts",
-            "tsConfig": "tsconfig.app.json",
+            "outputPath": "dist/portal",
+            "browser": "projects/portal/src/main.ts",
+            "index": "projects/portal/src/index.html",
+            "tsConfig": "projects/portal/tsconfig.app.json",
             "inlineStyleLanguage": "scss",
             "assets": [
               {
@@ -59,7 +76,7 @@
               "node_modules/@fontsource/inter/400.css",
               "node_modules/@fontsource/inter/700.css",
               "node_modules/@fontsource/jetbrains-mono/400.css",
-              "src/styles.scss"
+              "projects/common/styles/styles.scss"
             ],
             "allowedCommonJsDependencies": ["@babel/runtime/regenerator"]
           },
@@ -99,10 +116,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "homelab-ui:build:production"
+              "buildTarget": "portal:build:production"
             },
             "development": {
-              "buildTarget": "homelab-ui:build:development"
+              "buildTarget": "portal:build:development"
             }
           },
           "defaultConfiguration": "development",
@@ -111,7 +128,240 @@
           }
         },
         "test": {
-          "builder": "@angular/build:unit-test"
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/portal/tsconfig.spec.json"
+          }
+        }
+      }
+    },
+    "tasker": {
+      "projectType": "application",
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "scss"
+        }
+      },
+      "root": "projects/tasker",
+      "sourceRoot": "projects/tasker/src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "outputPath": "dist/tasker",
+            "browser": "projects/tasker/src/main.ts",
+            "index": "projects/tasker/src/index.html",
+            "tsConfig": "projects/tasker/tsconfig.app.json",
+            "inlineStyleLanguage": "scss",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "public",
+                "ignore": ["manifest.webmanifest"]
+              }
+            ],
+            "styles": [
+              "node_modules/@fontsource/geist-sans/400.css",
+              "node_modules/@fontsource/geist-sans/500.css",
+              "node_modules/@fontsource/geist-sans/600.css",
+              "node_modules/@fontsource/geist-sans/700.css",
+              "node_modules/@fontsource/geist-mono/400.css",
+              "node_modules/@fontsource/geist-mono/500.css",
+              "node_modules/@fontsource/atkinson-hyperlegible/400.css",
+              "node_modules/@fontsource/atkinson-hyperlegible/700.css",
+              "node_modules/@fontsource/quicksand/500.css",
+              "node_modules/@fontsource/quicksand/600.css",
+              "node_modules/@fontsource/quicksand/700.css",
+              "node_modules/@fontsource/fraunces/600.css",
+              "node_modules/@fontsource/cinzel/600.css",
+              "node_modules/@fontsource/cinzel/700.css",
+              "node_modules/@fontsource/im-fell-english/400.css",
+              "node_modules/@fontsource/im-fell-english-sc/400.css",
+              "node_modules/@fontsource/cinzel-decorative/700.css",
+              "node_modules/@fontsource/eb-garamond/400.css",
+              "node_modules/@fontsource/eb-garamond/500.css",
+              "node_modules/@fontsource/eb-garamond/600.css",
+              "node_modules/@fontsource/eb-garamond/700.css",
+              "node_modules/@fontsource/cormorant-garamond/600.css",
+              "node_modules/@fontsource/cormorant-garamond/700.css",
+              "node_modules/@fontsource/pinyon-script/400.css",
+              "node_modules/@fontsource/marcellus/400.css",
+              "node_modules/@fontsource/marcellus-sc/400.css",
+              "node_modules/@fontsource/inter/400.css",
+              "node_modules/@fontsource/inter/700.css",
+              "node_modules/@fontsource/jetbrains-mono/400.css",
+              "projects/common/styles/styles.scss"
+            ],
+            "allowedCommonJsDependencies": ["@babel/runtime/regenerator"]
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "700kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "16kB",
+                  "maximumError": "24kB"
+                }
+              ],
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": true
+              }
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": {
+              "buildTarget": "tasker:build:production"
+            },
+            "development": {
+              "buildTarget": "tasker:build:development"
+            }
+          },
+          "defaultConfiguration": "development",
+          "options": {
+            "proxyConfig": "proxy.conf.mjs"
+          }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/tasker/tsconfig.spec.json"
+          }
+        }
+      }
+    },
+    "kitchen": {
+      "projectType": "application",
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "scss"
+        }
+      },
+      "root": "projects/kitchen",
+      "sourceRoot": "projects/kitchen/src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "outputPath": "dist/kitchen",
+            "browser": "projects/kitchen/src/main.ts",
+            "index": "projects/kitchen/src/index.html",
+            "tsConfig": "projects/kitchen/tsconfig.app.json",
+            "inlineStyleLanguage": "scss",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "public",
+                "ignore": ["manifest.webmanifest"]
+              }
+            ],
+            "styles": [
+              "node_modules/@fontsource/geist-sans/400.css",
+              "node_modules/@fontsource/geist-sans/500.css",
+              "node_modules/@fontsource/geist-sans/600.css",
+              "node_modules/@fontsource/geist-sans/700.css",
+              "node_modules/@fontsource/geist-mono/400.css",
+              "node_modules/@fontsource/geist-mono/500.css",
+              "node_modules/@fontsource/atkinson-hyperlegible/400.css",
+              "node_modules/@fontsource/atkinson-hyperlegible/700.css",
+              "node_modules/@fontsource/quicksand/500.css",
+              "node_modules/@fontsource/quicksand/600.css",
+              "node_modules/@fontsource/quicksand/700.css",
+              "node_modules/@fontsource/fraunces/600.css",
+              "node_modules/@fontsource/cinzel/600.css",
+              "node_modules/@fontsource/cinzel/700.css",
+              "node_modules/@fontsource/im-fell-english/400.css",
+              "node_modules/@fontsource/im-fell-english-sc/400.css",
+              "node_modules/@fontsource/cinzel-decorative/700.css",
+              "node_modules/@fontsource/eb-garamond/400.css",
+              "node_modules/@fontsource/eb-garamond/500.css",
+              "node_modules/@fontsource/eb-garamond/600.css",
+              "node_modules/@fontsource/eb-garamond/700.css",
+              "node_modules/@fontsource/cormorant-garamond/600.css",
+              "node_modules/@fontsource/cormorant-garamond/700.css",
+              "node_modules/@fontsource/pinyon-script/400.css",
+              "node_modules/@fontsource/marcellus/400.css",
+              "node_modules/@fontsource/marcellus-sc/400.css",
+              "node_modules/@fontsource/inter/400.css",
+              "node_modules/@fontsource/inter/700.css",
+              "node_modules/@fontsource/jetbrains-mono/400.css",
+              "projects/common/styles/styles.scss"
+            ],
+            "allowedCommonJsDependencies": ["@babel/runtime/regenerator"]
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "700kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "16kB",
+                  "maximumError": "24kB"
+                }
+              ],
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": true
+              }
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": {
+              "buildTarget": "kitchen:build:production"
+            },
+            "development": {
+              "buildTarget": "kitchen:build:development"
+            }
+          },
+          "defaultConfiguration": "development",
+          "options": {
+            "proxyConfig": "proxy.conf.mjs"
+          }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/kitchen/tsconfig.spec.json"
+          }
         }
       }
     }
