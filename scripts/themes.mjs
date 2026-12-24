@@ -3,8 +3,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const output = resolve(root, 'src/styles/_themes.scss');
-const catalog = resolve(root, 'src/app/shell/domain/theme-catalog.json');
+const output = resolve(root, 'projects/common/styles/_themes.scss');
+const catalog = resolve(root, 'projects/common/shell/domain/theme-catalog.json');
 
 const GEIST = "'Geist Sans', 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 const GEIST_MONO = "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace";

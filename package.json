@@ -1,18 +1,18 @@
 {
   "name": "homelab-ui",
-  "version": "3.1.1",
+  "version": "4.0.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build",
-    "watch": "ng build --watch --configuration development",
+    "build": "ng build portal && ng build tasker && ng build kitchen",
+    "watch": "ng build portal --watch --configuration development",
     "test": "ng test",
     "test:ci": "ng test --watch=false",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
-    "themes": "node scripts/themes.mjs && prettier --write src/styles/_themes.scss src/app/shell/domain/theme-catalog.json"
+    "themes": "node scripts/themes.mjs && prettier --write projects/common/styles/_themes.scss projects/common/shell/domain/theme-catalog.json"
   },
   "private": true,
   "packageManager": "npm@11.11.0",

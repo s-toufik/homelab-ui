@@ -1,0 +1,68 @@
+<nav
+  class="drawer"
+  aria-label="Menu"
+  [attr.aria-hidden]="!ui.drawerOpen()"
+  [attr.inert]="ui.drawerOpen() ? null : ''"
+>
+  <div class="drawer__top">
+    <button type="button" class="drawer__search" (click)="search()">
+      <app-feature-icon [paths]="icons.search" [size]="16" /> Search
+    </button>
+  </div>
+
+  <div class="drawer__scroll">
+    @for (page of pinned(); track page.id) {
+      <a
+        class="drawer__item"
+        [routerLink]="page.path"
+        routerLinkActive="drawer__item--on"
+        [routerLinkActiveOptions]="{ exact: page.path === '/' }"
+        (click)="close()"
+      >
+        <app-feature-icon [paths]="page.icon" [size]="17" />{{ page.label }}
+      </a>
+    }
+
+    @for (entry of nav.sections(); track entry.section) {
+      <span class="drawer__section">{{ entry.section }}</span>
+      @for (page of entry.pages; track page.id) {
+        @if (page.kind === 'link') {
+          <a
+            class="drawer__item"
+            [href]="page.path"
+            [attr.target]="page.newTab ? '_blank' : null"
+            [attr.rel]="page.newTab ? 'noopener' : null"
+            (click)="close()"
+          >
+            <app-feature-icon [paths]="page.icon" [size]="17" />{{ page.label }}
+          </a>
+        } @else {
+          <a
+            class="drawer__item"
+            [routerLink]="page.path"
+            routerLinkActive="drawer__item--on"
+            (click)="close()"
+          >
+            <app-feature-icon [paths]="page.icon" [size]="17" />{{ page.label }}
+          </a>
+        }
+      }
+    }
+  </div>
+
+  <div class="drawer__bottom">
+    @if (app.portalUrl; as portal) {
+      <a class="drawer__item" [href]="portal"
+        ><app-feature-icon [paths]="icons.portal" [size]="17" />Homelab</a
+      >
+    }
+    <a class="drawer__item" routerLink="/appearance" (click)="close()"
+      ><app-feature-icon [paths]="icons.settings" [size]="17" />Appearance</a
+    >
+    <div class="drawer__me">
+      <span class="drawer__avatar">{{ name().charAt(0).toUpperCase() }}</span>
+      <a class="drawer__name" [href]="session.accountUrl">{{ name() }}</a>
+      <button type="button" class="drawer__signout" (click)="session.signOut()">Sign out</button>
+    </div>
+  </div>
+</nav>

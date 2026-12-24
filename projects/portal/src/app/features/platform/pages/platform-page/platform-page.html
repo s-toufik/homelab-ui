@@ -1,0 +1,135 @@
+<div class="hl-page">
+  <app-page-header
+    title="Platform"
+    eyebrow="Platform"
+    summary="Every homelab UI at its own address. Something wrong with one? Open its issues on GitHub."
+  >
+    <input
+      class="hl-input platform__search"
+      type="search"
+      placeholder="Filter the UIs"
+      aria-label="Filter the UIs"
+      [value]="query()"
+      (input)="search($event)"
+    />
+  </app-page-header>
+
+  @if (store.error(); as error) {
+    <p class="hl-error" role="alert">{{ error }}</p>
+  } @else if (store.state() === 'loaded' && store.groups().length === 0) {
+    <p class="hl-muted">No homelab UI is open to you.</p>
+  }
+
+  @if (names().length > 1) {
+    <nav class="hl-tabs platform__groups" aria-label="Groups">
+      <button
+        type="button"
+        class="hl-tab"
+        [class.hl-tab--active]="group() === null"
+        [attr.aria-pressed]="group() === null"
+        (click)="group.set(null)"
+      >
+        All
+      </button>
+      @for (name of names(); track name) {
+        <button
+          type="button"
+          class="hl-tab"
+          [class.hl-tab--active]="group() === name"
+          [attr.aria-pressed]="group() === name"
+          (click)="group.set(group() === name ? null : name)"
+        >
+          {{ name }}
+        </button>
+      }
+    </nav>
+  }
+
+  @if (store.state() === 'loaded' && store.groups().length && !count()) {
+    <p class="hl-muted">Nothing matches “{{ query() }}”.</p>
+  }
+
+  @for (section of shown(); track section.group) {
+    <section
+      class="platform__group"
+      [class]="'hue-' + hue(section.group)"
+      [attr.aria-label]="section.group"
+    >
+      <h2 class="platform__title">
+        <span class="hl-dot"></span>{{ section.group }}
+        <span class="platform__count">{{ section.links.length }}</span>
+      </h2>
+      <div class="platform__grid">
+        @for (link of section.links; track link.url) {
+          <article class="hl-card platform__card">
+            <div class="platform__head">
+              <span class="platform__mark" aria-hidden="true">{{ initials(link) }}</span>
+              <div class="platform__names">
+                <h3 class="platform__name">{{ link.label }}</h3>
+                <code class="platform__address">{{ address(link) }}</code>
+              </div>
+              @if (link.adminOnly) {
+                <span class="hl-badge hl-badge--muted platform__admin">Admins</span>
+              }
+            </div>
+            @if (link.description) {
+              <p class="platform__description">{{ link.description }}</p>
+            }
+            <div class="platform__actions">
+              <a
+                class="hl-btn hl-btn--small hl-btn--primary"
+                [href]="link.url"
+                [attr.target]="newTab(link) ? '_blank' : null"
+                [attr.rel]="newTab(link) ? 'noopener' : null"
+                [attr.aria-label]="'Open ' + link.label"
+              >
+                Open
+                @if (newTab(link)) {
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="12"
+                    height="12"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-label="in a new tab"
+                    role="img"
+                  >
+                    <path
+                      d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                }
+              </a>
+              @if (link.issues; as issues) {
+                <a
+                  class="hl-btn hl-btn--small hl-btn--ghost"
+                  [href]="issues"
+                  target="_blank"
+                  rel="noopener"
+                  [attr.aria-label]="'Issues of ' + link.label + ' on GitHub'"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="13"
+                    height="13"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 8v5M12 16h.01" stroke-linecap="round" />
+                  </svg>
+                  Issues
+                </a>
+              }
+            </div>
+          </article>
+        }
+      </div>
+    </section>
+  }
+</div>
