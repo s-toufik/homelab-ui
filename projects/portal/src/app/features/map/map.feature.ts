@@ -7,7 +7,7 @@ export function provideMapFeature(): Provider[] {
       id: 'map',
       hue: 'teal',
       label: 'Map',
-      description: 'How the services work together: who calls whom.',
+      description: 'Every service, collector and database, and how they connect.',
       category: 'Platform',
       color: '#39c5bb',
       icon: [
