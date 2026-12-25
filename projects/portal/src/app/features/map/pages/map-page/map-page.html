@@ -2,7 +2,7 @@
   <app-page-header
     title="Map"
     eyebrow="Platform"
-    summary="How the homelab's services work together. Pick one to see who it calls and who calls it."
+    summary="Every service, collector, database and outside service, and how they connect. Pick one to light its arrows."
   />
 
   @if (store.error(); as error) {
@@ -13,6 +13,33 @@
 
   @if (store.map().nodes.length) {
     @let layout = store.layout();
+    <div class="map__tools">
+      <input
+        class="map__search"
+        type="search"
+        placeholder="Find a service"
+        aria-label="Find a service"
+        [value]="store.query()"
+        (input)="onSearch($event)"
+        (keydown)="onSearchKey($event)"
+      />
+      <div class="map__kinds" role="group" aria-label="Arrows shown">
+        @for (kind of edgeKinds; track kind) {
+          <button
+            type="button"
+            [class]="'map__kind-toggle map__kind-toggle--' + kind"
+            [attr.aria-pressed]="shown(kind)"
+            (click)="store.toggle(kind)"
+          >
+            <svg width="22" height="8" aria-hidden="true">
+              <line class="map__swatch" x1="1" y1="4" x2="21" y2="4" />
+            </svg>
+            {{ edgeLabels[kind] }}
+          </button>
+        }
+      </div>
+    </div>
+
     <div class="map__body">
       <div class="hl-card map__canvas">
         <svg
@@ -36,14 +63,39 @@
               <path d="M 0 0 L 10 5 L 0 10 z" class="map__arrow" />
             </marker>
           </defs>
-          @for (column of layout.columns; track column.kind) {
-            <text class="map__column" [attr.x]="column.x + width / 2" y="30" text-anchor="middle">
-              {{ kinds[column.kind] }}
+          @for (lane of layout.lanes; track lane.kind) {
+            <text
+              class="map__lane"
+              [attr.x]="lane.x"
+              [attr.y]="lane.y"
+              [attr.text-anchor]="lane.band === 'top' ? 'middle' : 'start'"
+            >
+              {{ kinds[lane.kind] }}
             </text>
           }
-          @for (placed of layout.edges; track $index) {
+          @if (layout.divider !== null) {
+            <line
+              class="map__divider"
+              x1="0"
+              [attr.x2]="layout.width"
+              [attr.y1]="layout.divider"
+              [attr.y2]="layout.divider"
+            />
+          }
+          @for (group of layout.groups; track group.node.id) {
+            <rect
+              [class]="'map__group hue-' + hue(group.node.kind)"
+              [class.map__group--dim]="dim(group.node.id)"
+              [attr.x]="group.x"
+              [attr.y]="group.y"
+              [attr.width]="group.width"
+              [attr.height]="group.height"
+              rx="14"
+            />
+          }
+          @for (placed of store.drawn(); track $index) {
             <path
-              class="map__edge"
+              [class]="'map__edge map__edge--' + placed.edge.kind"
               [class.map__edge--lit]="edgeLit(placed.edge)"
               [class.map__edge--dim]="edgeDim(placed.edge)"
               [attr.d]="placed.path"
@@ -60,6 +112,7 @@
               [class]="'hue-' + hue(placed.node.kind)"
               [class.map__node--on]="store.selected() === placed.node.id"
               [class.map__node--dim]="dim(placed.node.id)"
+              [class.map__node--group]="isGroup(placed.node.id)"
               [attr.transform]="'translate(' + placed.x + ' ' + placed.y + ')'"
               tabindex="0"
               role="button"
@@ -72,56 +125,102 @@
               (focus)="store.hovered.set(placed.node.id)"
               (blur)="store.hovered.set(null)"
             >
-              <rect class="map__box" [attr.width]="width" [attr.height]="height" rx="10" />
-              <rect class="map__stripe" width="4" [attr.height]="height - 16" x="8" y="8" rx="2" />
-              <text class="map__label" x="22" [attr.y]="height / 2 + 4">
+              <rect
+                class="map__box"
+                [attr.width]="placed.width"
+                [attr.height]="placed.height"
+                rx="10"
+              />
+              <rect
+                class="map__stripe"
+                width="4"
+                [attr.height]="placed.height - 14"
+                x="8"
+                y="7"
+                rx="2"
+              />
+              <text class="map__label" x="20" [attr.y]="placed.height / 2 + 4">
                 {{ placed.node.label }}
               </text>
             </g>
+          }
+          @for (placed of store.drawn(); track $index) {
+            @if (placed.edge.label && edgeLit(placed.edge)) {
+              <text
+                class="map__edge-label"
+                [attr.x]="placed.labelX"
+                [attr.y]="placed.labelY - 4"
+                text-anchor="middle"
+              >
+                {{ placed.edge.label }}
+              </text>
+            }
           }
         </svg>
       </div>
 
       <aside class="hl-card map__detail" aria-live="polite">
         @if (store.picked(); as picked) {
-          <p class="map__kind" [class]="'hue-' + hue(picked.node.kind)">
+          <p [class]="'map__kind hue-' + hue(picked.node.kind)">
             <span class="hl-dot"></span>{{ kinds[picked.node.kind] }}
+            @if (picked.node.namespace) {
+              <span class="map__namespace">namespace {{ picked.node.namespace }}</span>
+            }
           </p>
           <h2 class="map__title">{{ picked.node.label }}</h2>
           @if (picked.node.description) {
             <p class="map__description">{{ picked.node.description }}</p>
           }
+          @if (picked.group; as group) {
+            <button type="button" class="map__link" (click)="store.pick(group.id)">
+              In {{ group.label }}
+            </button>
+          }
+          @if (picked.members.length) {
+            <h3 class="hl-cap">Holds</h3>
+            @for (member of picked.members; track member.id) {
+              <button type="button" class="map__link" (click)="store.pick(member.id)">
+                {{ member.label }}
+              </button>
+            }
+          }
           <h3 class="hl-cap">Calls</h3>
-          @for (next of picked.calls; track next.node.id) {
+          @for (next of picked.calls; track $index) {
             <button type="button" class="map__link" (click)="store.pick(next.node.id)">
               {{ next.node.label }}
-              @if (next.label) {
-                <span class="map__via">{{ next.label }}</span>
+              @if (via(next); as text) {
+                <span class="map__via">{{ text }}</span>
               }
             </button>
           } @empty {
             <p class="hl-muted map__none">Nothing.</p>
           }
           <h3 class="hl-cap">Called by</h3>
-          @for (previous of picked.calledBy; track previous.node.id) {
+          @for (previous of picked.calledBy; track $index) {
             <button type="button" class="map__link" (click)="store.pick(previous.node.id)">
               {{ previous.node.label }}
-              @if (previous.label) {
-                <span class="map__via">{{ previous.label }}</span>
+              @if (via(previous); as text) {
+                <span class="map__via">{{ text }}</span>
               }
             </button>
           } @empty {
             <p class="hl-muted map__none">Nothing.</p>
           }
+          @if (picked.hidden.length) {
+            <p class="hl-muted map__hidden">
+              Also has arrows of the hidden kinds: {{ labels(picked.hidden) }}.
+            </p>
+          }
         } @else {
           <h2 class="map__title">Pick a service</h2>
           <p class="map__description">
-            Its calls light up on the map, and its neighbours are listed here.
+            Its arrows light up with their routes, topics and databases, and its neighbours are
+            listed here. The buttons above show or hide each kind of arrow.
           </p>
           <div class="map__legend">
-            @for (column of layout.columns; track column.kind) {
-              <span [class]="'hue-' + hue(column.kind)"
-                ><span class="hl-dot"></span>{{ kinds[column.kind] }}</span
+            @for (lane of layout.lanes; track lane.kind) {
+              <span [class]="'hue-' + hue(lane.kind)"
+                ><span class="hl-dot"></span>{{ kinds[lane.kind] }}</span
               >
             }
           </div>
