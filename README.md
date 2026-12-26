@@ -43,7 +43,7 @@ Each app's sidebar has its own pages and **Homelab** to go back to the portal. T
 | **Center**     | Everyone                        | The first page: every page and app you may open, grouped by scope, as a sky or a 3D scene   |
 | **Today**      | Everyone                        | The date, a greeting, and your apps one click away                                          |
 | **Platform**   | Everyone; admins see more cards | Every homelab UI at its own address, grouped, with a filter and each one's issues on GitHub |
-| **Map**        | Everyone                        | How the services work together: who calls whom, and through what                            |
+| **Map**        | Everyone                        | Every service, collector, database and outside service, and how they connect                |
 | **Appearance** | Everyone                        | Theme and Center style, saved on your account                                               |
 
 ### Center
@@ -94,7 +94,22 @@ The cards come from homelab-infra (`PORTAL_LINKS`).
 
 ### Map
 
-**Map** (`/map`) draws the services in columns by kind (UIs, apps, agents, tools, data, platform) and an arrow for each call. Pick a service to light up its calls and list what it calls and what calls it, with the path or topic between them; pick a neighbour to move on, **Esc** to let go. The map comes from homelab-infra's apps registry (`PORTAL_MAP`), so a new app appears on it once deployed.
+***Map** (`/map`) draws every service, collector, database and outside service of the homelab, and an arrow for each way they connect.
+
+```text
+ UIs · Apps · Agents · Gateways and tools · Data · Platform · Outside      ◄── one lane per kind
+                                              ┌ PostgreSQL ─────┐
+                                              │  a box per DB   │          ◄── a group frames its members
+                                              └─────────────────┘
+ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─
+ Observability:  collectors ──► stores ──► what they scrape or alert      ◄── a band, staged along its arrows
+```
+
+- **Arrows have kinds:** calls, data, sign-in, telemetry, secrets, delivery and runs, each with its own colour and dash. The buttons above the map show or hide each kind; calls and data show at first.
+- **Pick a box** (or press **Enter** on it): its arrows light up with their labels (the route, the topic, the database) and the panel lists its namespace, its group or members, what it calls and what calls it, and the hidden kinds it still has. Pick a neighbour to move on, **Esc** to let go.
+- **Find a box:** type in the search box to dim what does not match its name, description or namespace; **Enter** picks the first match.
+
+The map comes from homelab-infra's registry (`PORTAL_MAP`), so a new app or component appears on it once deployed.
 
 ### Tasker
 
@@ -217,7 +232,19 @@ The image reads its settings from the environment when it starts: `40-portal-fil
 
 A `PORTAL_LINKS` entry has a `label`, an `https` `url` and a `group`, and optionally a `description`, `adminOnly: true` and `issues` (an `https` address, the GitHub issues of its repository). The cards of the `Apps` group are also the apps in the portal's sidebar, Today and Center.
 
-`PORTAL_MAP` has `nodes` (`id`, `label`, `kind` one of `ui`, `app`, `agent`, `tool`, `data`, `platform`, and an optional `description`) and `edges` (`from`, `to`, an optional `label`). homelab-infra builds both from its apps registry.
+`PORTAL_MAP` has `nodes` and `edges`; homelab-infra builds both from its registry.
+
+| Field                           | Means                                                                                                      |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| node `id`, `label`              | its name and what the box says                                                                             |
+| node `kind`                     | its lane: `ui`, `app`, `agent`, `tool`, `data`, `platform`, `outside` or `observability` (the bottom band) |
+| node `description`, `namespace` | optional: shown in the panel                                                                               |
+| node `group`                    | optional: the `id` of a node of the same kind that frames it                                               |
+| edge `from`, `to`               | two node ids                                                                                               |
+| edge `label`                    | optional: shown on the lit arrow and in the panel                                                          |
+| edge `kind`                     | optional, `call` by default: `call`, `data`, `sign-in`, `telemetry`, `secret`, `delivery` or `runs`        |
+
+A map that names an unknown node, kind or group, or one id twice, shows its error instead of the map.
 
 ### Run it locally
 
